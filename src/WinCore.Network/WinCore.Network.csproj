@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>WinCore.Network</RootNamespace>
+    <AssemblyName>WinCore.Network</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\WinCore.Shared\WinCore.Shared.csproj" />
+  </ItemGroup>
+</Project>

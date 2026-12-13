@@ -1,0 +1,142 @@
+<UserControl x:Class="WinCore.App.Views.HardwareView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <DockPanel Grid.Row="0" Margin="0,0,0,12">
+            <Button DockPanel.Dock="Right" x:Name="BtnRefresh" Content="Yenile" Style="{StaticResource PrimaryButton}" Click="BtnRefresh_Click"/>
+            <Button DockPanel.Dock="Right" x:Name="BtnBatteryReport" Content="HTML Pil Raporu" Style="{StaticResource ModernButton}" Margin="0,0,8,0" Click="BtnBatteryReport_Click"/>
+            <StackPanel>
+                <TextBlock x:Name="TxtTitle" Text="Donanım &amp; Sistem Sağlığı" FontSize="19" FontWeight="Bold"/>
+                <TextBlock x:Name="TxtSub" Text="Canlı OS, CPU, RAM, GPU, Pil Sağlığı, BIOS/TPM/Lisans ve S.M.A.R.T. disk durumu" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+            </StackPanel>
+        </DockPanel>
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="0,0,6,12">
+                <!-- 4 Hardware KPI Cards -->
+                <UniformGrid Columns="4" Margin="0,0,0,12">
+                    <Border Style="{StaticResource CardBorder}" Margin="0,0,10,0">
+                        <StackPanel>
+                            <TextBlock x:Name="LblOs" Text="İşletim Sistemi" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                            <TextBlock x:Name="ValOs" Text="—" FontSize="13.5" FontWeight="Bold" TextWrapping="Wrap" Margin="0,4,0,4"/>
+                            <TextBlock x:Name="ValUptime" Text="—" FontSize="11.5" Foreground="{DynamicResource CyanBrush}"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource CardBorder}" Margin="0,0,10,0">
+                        <StackPanel>
+                            <TextBlock x:Name="LblCpu" Text="İşlemci (CPU)" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                            <TextBlock x:Name="ValCpu" Text="—" FontSize="13" FontWeight="Bold" TextWrapping="Wrap" Margin="0,4,0,4"/>
+                            <TextBlock x:Name="ValCpuMeta" Text="—" FontSize="11.5" Foreground="{DynamicResource AccentBrush}"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource CardBorder}" Margin="0,0,10,0">
+                        <StackPanel>
+                            <TextBlock x:Name="LblRam" Text="Bellek (RAM)" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                            <TextBlock x:Name="ValRam" Text="—" FontSize="13.5" FontWeight="Bold" Margin="0,4,0,6"/>
+                            <ProgressBar x:Name="BarRam" Minimum="0" Maximum="100" Value="0" Height="7"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource CardBorder}">
+                        <StackPanel>
+                            <TextBlock x:Name="LblGpu" Text="Ekran Kartı (GPU)" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                            <TextBlock x:Name="ValGpu" Text="—" FontSize="13" FontWeight="Bold" TextWrapping="Wrap" Margin="0,4,0,4"/>
+                            <TextBlock x:Name="ValGpuDriver" Text="—" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                        </StackPanel>
+                    </Border>
+                </UniformGrid>
+
+                <!-- 2-Column Middle: Battery+BIOS on left, Logical Drives on right -->
+                <Grid Margin="0,0,0,12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="12"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0">
+                        <Border Style="{StaticResource CardBorder}" Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock x:Name="LblBatteryCard" Text="Pil Sağlığı ve Güç Durumu" FontSize="14" FontWeight="Bold" Margin="0,0,0,8"/>
+                                <TextBlock x:Name="ValBattery" Text="—" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource SuccessBrush}"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource CardBorder}">
+                            <StackPanel>
+                                <TextBlock x:Name="LblBiosCard" Text="Sistem Kimliği, BIOS ve Lisans" FontSize="14" FontWeight="Bold" Margin="0,0,0,8"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="130"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="24"/>
+                                        <RowDefinition Height="24"/>
+                                        <RowDefinition Height="24"/>
+                                        <RowDefinition Height="24"/>
+                                    </Grid.RowDefinitions>
+                                    <TextBlock x:Name="LblBoard" Grid.Row="0" Grid.Column="0" Text="Anakart:" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                    <TextBlock x:Name="ValBoard" Grid.Row="0" Grid.Column="1" FontWeight="SemiBold" Text="—"/>
+                                    <TextBlock x:Name="LblBios" Grid.Row="1" Grid.Column="0" Text="BIOS / UEFI:" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                    <TextBlock x:Name="ValBios" Grid.Row="1" Grid.Column="1" FontWeight="SemiBold" Text="—"/>
+                                    <TextBlock x:Name="LblSec" Grid.Row="2" Grid.Column="0" Text="Güvenlik:" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                    <TextBlock x:Name="ValSec" Grid.Row="2" Grid.Column="1" FontWeight="SemiBold" Text="—"/>
+                                    <TextBlock x:Name="LblLic" Grid.Row="3" Grid.Column="0" Text="Windows Lisansı:" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                    <TextBlock x:Name="ValLic" Grid.Row="3" Grid.Column="1" FontWeight="SemiBold" Foreground="{DynamicResource SuccessBrush}" Text="—"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <Border Grid.Column="2" Style="{StaticResource CardBorder}">
+                        <StackPanel>
+                            <TextBlock x:Name="LblDrivesCard" Text="Mantıksal Sürücüler" FontSize="14" FontWeight="Bold" Margin="0,0,0,8"/>
+                            <ItemsControl x:Name="ListDrives">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="{DynamicResource SurfaceAltBrush}" CornerRadius="7" Padding="10,8" Margin="0,0,0,8">
+                                            <StackPanel>
+                                                <DockPanel Margin="0,0,0,4">
+                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding SummaryText}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                                    <TextBlock FontWeight="SemiBold" FontSize="12.5">
+                                                        <Run Text="{Binding Name}"/>
+                                                        <Run Text=" ("/>
+                                                        <Run Text="{Binding Label}"/>
+                                                        <Run Text=")"/>
+                                                    </TextBlock>
+                                                </DockPanel>
+                                                <ProgressBar Minimum="0" Maximum="100" Value="{Binding UsedPercent}" Height="7"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <!-- Physical Disk S.M.A.R.T. Table -->
+                <Border Style="{StaticResource CardBorder}">
+                    <StackPanel>
+                        <TextBlock x:Name="LblSmartCard" Text="Fiziksel Disk S.M.A.R.T. Sağlığı" FontSize="14" FontWeight="Bold" Margin="0,0,0,8"/>
+                        <DataGrid x:Name="GridSmart" MaxHeight="220">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn x:Name="ColModel" Header="Model" Binding="{Binding Model}" Width="2*"/>
+                                <DataGridTextColumn x:Name="ColMedia" Header="Tür" Binding="{Binding MediaType}" Width="90"/>
+                                <DataGridTextColumn x:Name="ColBus" Header="Arayüz" Binding="{Binding BusType}" Width="90"/>
+                                <DataGridTextColumn x:Name="ColSize" Header="Boyut" Binding="{Binding SizeText}" Width="110"/>
+                                <DataGridTextColumn x:Name="ColHealth" Header="Durum" Binding="{Binding HealthStatus}" Width="110"/>
+                                <DataGridTextColumn x:Name="ColTemp" Header="Sıcaklık" Binding="{Binding TempText}" Width="90"/>
+                                <DataGridTextColumn x:Name="ColWear" Header="Aşınma" Binding="{Binding WearText}" Width="90"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

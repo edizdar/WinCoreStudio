@@ -1,0 +1,137 @@
+<UserControl x:Class="WinCore.App.Views.NetworkTrafficView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctrl="clr-namespace:WinCore.App.Controls">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="155"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <DockPanel Grid.Row="0" Margin="0,0,0,10">
+            <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+                <Button x:Name="BtnExportNet" Content="CSV / JSON Dışa Aktar" Style="{StaticResource ModernButton}" Margin="0,0,8,0" Click="BtnExportNet_Click"/>
+                <Button x:Name="BtnPauseNet" Content="Duraklat" Style="{StaticResource PrimaryButton}" Click="BtnPauseNet_Click"/>
+            </WrapPanel>
+            <StackPanel>
+                <TextBlock x:Name="TxtTitle" Text="Canlı Ağ Trafiği &amp; Uygulamalar (NetScope)" FontSize="19" FontWeight="Bold"/>
+                <TextBlock x:Name="TxtSub" Text="Gerçek zamanlı bant genişliği, Authenticode dijital imza doğrulama, GeoIP ve tek tıkla TCP kesme / engelleme" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+            </StackPanel>
+        </DockPanel>
+
+        <!-- 4 KPI Cards -->
+        <UniformGrid Grid.Row="1" Columns="4" Margin="0,0,0,10">
+            <Border Style="{StaticResource CardBorder}" Margin="0,0,10,0" Padding="12">
+                <StackPanel>
+                    <TextBlock x:Name="LblDown" Text="İndirme Hızı" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                    <TextBlock x:Name="ValDown" Text="0 B/s" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource CyanBrush}"/>
+                    <TextBlock x:Name="ValTotDown" Text="Toplam: 0 B" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"/>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource CardBorder}" Margin="0,0,10,0" Padding="12">
+                <StackPanel>
+                    <TextBlock x:Name="LblUp" Text="Yükleme Hızı" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                    <TextBlock x:Name="ValUp" Text="0 B/s" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource VioletBrush}"/>
+                    <TextBlock x:Name="ValTotUp" Text="Toplam: 0 B" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"/>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource CardBorder}" Margin="0,0,10,0" Padding="12">
+                <StackPanel>
+                    <TextBlock x:Name="LblInet" Text="İnternet Bağlantıları" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                    <TextBlock x:Name="ValInet" Text="0" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"/>
+                    <TextBlock x:Name="ValEst" Text="Kurulu: 0" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"/>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource CardBorder}" Padding="12">
+                <StackPanel>
+                    <TextBlock x:Name="LblApps" Text="Aktif Uygulamalar" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                    <TextBlock x:Name="ValApps" Text="0" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource SuccessBrush}"/>
+                    <TextBlock x:Name="ValLanListen" Text="LAN: 0 · Dinlenen: 0" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"/>
+                </StackPanel>
+            </Border>
+        </UniformGrid>
+
+        <!-- 60s Live Bandwidth Chart -->
+        <Border Grid.Row="2" Style="{StaticResource CardBorder}" Margin="0,0,0,10" Padding="10">
+            <DockPanel>
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                        <Ellipse Width="8" Height="8" Fill="{DynamicResource CyanBrush}" Margin="0,0,4,0"/>
+                        <TextBlock x:Name="LegDown" Text="İndirme" FontSize="11.5" Margin="0,0,12,0" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                        <Ellipse Width="8" Height="8" Fill="{DynamicResource VioletBrush}" Margin="0,0,4,0"/>
+                        <TextBlock x:Name="LegUp" Text="Yükleme" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                    </StackPanel>
+                    <TextBlock x:Name="LblChart" Text="Canlı Bant Genişliği (Son 60 Saniye)" FontWeight="SemiBold" FontSize="12.5"/>
+                </DockPanel>
+                <ctrl:BandwidthChartControl x:Name="ChartBandwidth"/>
+            </DockPanel>
+        </Border>
+
+        <!-- View Mode & Scope Toolbar -->
+        <DockPanel Grid.Row="3" Margin="0,0,0,8">
+            <TextBox x:Name="TxtNetSearch" DockPanel.Dock="Right" Width="280" Tag="Uygulama, yayıncı, IP, ülke veya port ara..." TextChanged="TxtNetSearch_TextChanged"/>
+            <WrapPanel>
+                <RadioButton x:Name="RbByApp" GroupName="NetView" Style="{StaticResource FilterChip}" Content="Uygulama Bazlı" IsChecked="True" Checked="ViewOrScopeChanged"/>
+                <RadioButton x:Name="RbDetailed" GroupName="NetView" Style="{StaticResource FilterChip}" Content="Detaylı Bağlantılar" Margin="0,0,14,0" Checked="ViewOrScopeChanged"/>
+                <RadioButton x:Name="ScopeAll" GroupName="NetScope" Style="{StaticResource FilterChip}" Content="Tümü" IsChecked="True" Checked="ViewOrScopeChanged"/>
+                <RadioButton x:Name="ScopeInet" GroupName="NetScope" Style="{StaticResource FilterChip}" Content="İnternet" Checked="ViewOrScopeChanged"/>
+                <RadioButton x:Name="ScopeLan" GroupName="NetScope" Style="{StaticResource FilterChip}" Content="Yerel Ağ" Checked="ViewOrScopeChanged"/>
+                <RadioButton x:Name="ScopeListen" GroupName="NetScope" Style="{StaticResource FilterChip}" Content="Dinlenen" Checked="ViewOrScopeChanged"/>
+            </WrapPanel>
+        </DockPanel>
+
+        <!-- DataGrids (Switched by View Mode) -->
+        <Grid Grid.Row="4">
+            <DataGrid x:Name="GridNetApps" Visibility="Visible">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Uygulama" Binding="{Binding ProcessName}" Width="1.1*"/>
+                    <DataGridTextColumn Header="Yapımcı / İmza" Binding="{Binding Publisher.DisplayPublisher}" Width="1.2*"/>
+                    <DataGridTextColumn Header="İmza" Binding="{Binding Publisher.VerificationSource}" Width="90"/>
+                    <DataGridTextColumn Header="İnternet" Binding="{Binding InternetCount}" Width="72"/>
+                    <DataGridTextColumn Header="LAN" Binding="{Binding LanCount}" Width="60"/>
+                    <DataGridTextColumn Header="Dinlenen" Binding="{Binding ListeningCount}" Width="75"/>
+                    <DataGridTextColumn Header="Hedefler" Binding="{Binding HostsSummary}" Width="1.5*"/>
+                    <DataGridTextColumn Header="Bellek" Binding="{Binding MemoryDisplay}" Width="82"/>
+                    <DataGridTemplateColumn Header="İşlem" Width="160">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Content="Detay" Style="{StaticResource ModernButton}" Padding="8,2" FontSize="11" Margin="0,0,6,0" Tag="{Binding}" Click="BtnAppDetail_Click"/>
+                                    <Button Content="Engelle" Style="{StaticResource DangerButton}" Padding="8,2" FontSize="11" IsEnabled="{Binding CanBlockApp}" Tag="{Binding}" Click="BtnBlockApp_Click"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                </DataGrid.Columns>
+            </DataGrid>
+
+            <DataGrid x:Name="GridNetConns" Visibility="Collapsed">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Uygulama" Binding="{Binding ProcessName}" Width="130"/>
+                    <DataGridTextColumn Header="PID" Binding="{Binding Pid}" Width="60"/>
+                    <DataGridTextColumn Header="Protokol" Binding="{Binding Protocol}" Width="65"/>
+                    <DataGridTextColumn Header="Kapsam" Binding="{Binding Scope}" Width="75"/>
+                    <DataGridTextColumn Header="Yerel" Binding="{Binding LocalEndpoint}" Width="135"/>
+                    <DataGridTextColumn Header="Uzak Adres" Binding="{Binding RemoteEndpoint}" Width="140"/>
+                    <DataGridTextColumn Header="Servis / Host" Binding="{Binding RemoteHost}" Width="1.1*"/>
+                    <DataGridTextColumn Header="GeoIP / ISP" Binding="{Binding GeoSummary}" Width="1.2*"/>
+                    <DataGridTextColumn Header="Durum" Binding="{Binding State}" Width="95"/>
+                    <DataGridTemplateColumn Header="İşlem" Width="140">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Content="Kes" Style="{StaticResource WarningButton}" Padding="7,2" FontSize="11" Margin="0,0,4,0" IsEnabled="{Binding CanKillTcp}" Tag="{Binding}" Click="BtnKillTcp_Click"/>
+                                    <Button Content="IP Engelle" Style="{StaticResource DangerButton}" Padding="7,2" FontSize="11" IsEnabled="{Binding CanBlockIp}" Tag="{Binding}" Click="BtnBlockIp_Click"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                </DataGrid.Columns>
+            </DataGrid>
+        </Grid>
+    </Grid>
+</UserControl>

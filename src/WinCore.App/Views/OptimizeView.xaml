@@ -1,0 +1,162 @@
+<UserControl x:Class="WinCore.App.Views.OptimizeView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Margin="0,0,0,10">
+            <TextBlock x:Name="TxtTitle" Text="Performans &amp; İnce Ayarlar" FontSize="19" FontWeight="Bold"/>
+            <TextBlock x:Name="TxtSub" Text="Wintoys oyun/performans anahtarları, 69 Windows ince ayarı, hazır profiller ve canlı sistem tercihleri" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+        </StackPanel>
+
+        <TabControl Grid.Row="1">
+            <!-- Sub-tab 1: Performance & Gaming Boost -->
+            <TabItem x:Name="TabBoost" Header="Performans &amp; Oyun Boost">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,10,0,0">
+                    <StackPanel Margin="0,0,6,10">
+                        <!-- Quick Action Strip -->
+                        <Border Style="{StaticResource CardBorder}" Margin="0,0,0,12">
+                            <DockPanel>
+                                <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+                                    <Button x:Name="BtnCleanRam" Content="Anlık RAM Temizle" Style="{StaticResource SuccessButton}" Margin="0,0,8,0" Click="BtnCleanRam_Click"/>
+                                    <Button x:Name="BtnResetGpu" Content="GPU Sürücüsünü Yenile" Style="{StaticResource ModernButton}" Margin="0,0,8,0" Click="BtnResetGpu_Click"/>
+                                    <Button x:Name="BtnRestartExplorer" Content="Explorer Yenile" Style="{StaticResource ModernButton}" Margin="0,0,8,0" Click="BtnRestartExplorer_Click"/>
+                                    <Button x:Name="BtnFlushDns" Content="DNS Temizle" Style="{StaticResource ModernButton}" Click="BtnFlushDns_Click"/>
+                                </WrapPanel>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock x:Name="LblPowerPlan" Text="Güç Planı:" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,8,0"/>
+                                    <ComboBox x:Name="CmbPowerPlan" Width="220" DisplayMemberPath="Display" Margin="0,0,8,0"/>
+                                    <Button x:Name="BtnApplyPowerPlan" Content="Uygula" Style="{StaticResource PrimaryButton}" Margin="0,0,8,0" Click="BtnApplyPowerPlan_Click"/>
+                                    <Button x:Name="BtnUltPerf" Content="+ Nihai Performans" Style="{StaticResource WarningButton}" Click="BtnUltPerf_Click"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+
+                        <!-- 9 Boost Switches -->
+                        <ItemsControl x:Name="ListBoostSwitches">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource CardBorder}" Margin="0,0,0,8" Padding="14,10">
+                                        <DockPanel>
+                                            <ToggleButton DockPanel.Dock="Right" Style="{StaticResource ModernSwitchToggle}"
+                                                          IsChecked="{Binding IsEnabled, Mode=OneWay}"
+                                                          Tag="{Binding}" Click="BoostSwitch_Click" VerticalAlignment="Center"/>
+                                            <StackPanel Margin="0,0,14,0">
+                                                <TextBlock Text="{Binding Title}" FontSize="13.5" FontWeight="SemiBold"/>
+                                                <TextBlock Text="{Binding Description}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- Sub-tab 2: 69 Tweaks & Presets -->
+            <TabItem x:Name="TabTweaks" Header="İnce Ayarlar &amp; Profiller (69)">
+                <Grid Margin="0,10,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <Border Grid.Row="0" Style="{StaticResource CardBorder}" Margin="0,0,0,10" Padding="10">
+                        <DockPanel>
+                            <WrapPanel DockPanel.Dock="Right">
+                                <Button x:Name="BtnPresetStandard" Content="Standart Profil" Style="{StaticResource PrimaryButton}" Margin="0,0,6,0" Click="BtnPresetStandard_Click"/>
+                                <Button x:Name="BtnPresetMinimal" Content="Minimal" Style="{StaticResource ModernButton}" Margin="0,0,6,0" Click="BtnPresetMinimal_Click"/>
+                                <Button x:Name="BtnPresetAdvanced" Content="Gelişmiş" Style="{StaticResource WarningButton}" Margin="0,0,6,0" Click="BtnPresetAdvanced_Click"/>
+                                <Button x:Name="BtnClearTweaks" Content="Temizle" Style="{StaticResource GhostButton}" Margin="0,0,6,0" Click="BtnClearTweaks_Click"/>
+                                <Button x:Name="BtnOosu" Content="O&amp;O ShutUp10++" Style="{StaticResource ModernButton}" Click="BtnOosu_Click"/>
+                            </WrapPanel>
+                            <TextBox x:Name="TxtTweakSearch" Width="280" Tag="İnce ayar ara..." TextChanged="TxtTweakSearch_TextChanged" HorizontalAlignment="Left"/>
+                        </DockPanel>
+                    </Border>
+
+                    <DataGrid x:Name="GridTweaks" Grid.Row="1">
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Header="Seç" Width="46">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn x:Name="ColTwkCat" Header="Kategori" Binding="{Binding CategoryDisplay}" Width="180"/>
+                            <DataGridTextColumn x:Name="ColTwkName" Header="İnce Ayar" Binding="{Binding Content}" Width="1.2*"/>
+                            <DataGridTextColumn x:Name="ColTwkDesc" Header="Açıklama" Binding="{Binding Description}" Width="1.8*"/>
+                            <DataGridTemplateColumn x:Name="ColTwkStatus" Header="Durum" Width="96">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding StatusBadgeText}" Foreground="{DynamicResource SuccessBrush}" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+
+                    <DockPanel Grid.Row="2" Margin="0,10,0,0">
+                        <WrapPanel DockPanel.Dock="Right">
+                            <Button x:Name="BtnImportTweaks" Content="İçe Aktar (JSON)" Style="{StaticResource ModernButton}" Margin="0,0,8,0" Click="BtnImportTweaks_Click"/>
+                            <Button x:Name="BtnExportTweaks" Content="Dışa Aktar (JSON)" Style="{StaticResource ModernButton}" Margin="0,0,8,0" Click="BtnExportTweaks_Click"/>
+                            <Button x:Name="BtnUndoTweaks" Content="Seçilenleri Geri Al" Style="{StaticResource DangerButton}" Margin="0,0,8,0" Click="BtnUndoTweaks_Click"/>
+                            <Button x:Name="BtnApplyTweaks" Content="Seçilen İnce Ayarları Uygula" Style="{StaticResource SuccessButton}" Click="BtnApplyTweaks_Click"/>
+                        </WrapPanel>
+                        <TextBlock x:Name="TxtTweaksCount" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                    </DockPanel>
+                </Grid>
+            </TabItem>
+
+            <!-- Sub-tab 3: Quick System Preferences -->
+            <TabItem x:Name="TabQuickPrefs" Header="Hızlı Sistem Tercihleri">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,10,0,0">
+                    <StackPanel Margin="0,0,6,10">
+                        <TextBlock x:Name="LblQuickDesktop" Text="Masaüstü, Gezgin ve Gizlilik Anahtarları" FontSize="14" FontWeight="Bold" Margin="0,0,0,8"/>
+                        <ItemsControl x:Name="ListQuickSettings" Margin="0,0,0,14">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource CardBorder}" Margin="0,0,0,8" Padding="14,10">
+                                        <DockPanel>
+                                            <ToggleButton DockPanel.Dock="Right" Style="{StaticResource ModernSwitchToggle}"
+                                                          IsChecked="{Binding IsEnabled, Mode=OneWay}"
+                                                          Tag="{Binding}" Click="QuickSetting_Click" VerticalAlignment="Center"/>
+                                            <StackPanel Margin="0,0,14,0">
+                                                <TextBlock Text="{Binding Title}" FontSize="13.5" FontWeight="SemiBold"/>
+                                                <TextBlock Text="{Binding Description}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <TextBlock x:Name="LblLiveToggles" Text="WinUtil Canlı Tercihler (24 Anahtar)" FontSize="14" FontWeight="Bold" Margin="0,0,0,8"/>
+                        <ItemsControl x:Name="ListWinUtilToggles">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource CardBorder}" Margin="0,0,0,8" Padding="14,10">
+                                        <DockPanel>
+                                            <ToggleButton DockPanel.Dock="Right" Style="{StaticResource ModernSwitchToggle}"
+                                                          IsChecked="{Binding IsApplied, Mode=OneWay}"
+                                                          Tag="{Binding}" Click="WinUtilToggle_Click" VerticalAlignment="Center"/>
+                                            <StackPanel Margin="0,0,14,0">
+                                                <TextBlock Text="{Binding Content}" FontSize="13.5" FontWeight="SemiBold"/>
+                                                <TextBlock Text="{Binding Description}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+    </Grid>
+</UserControl>

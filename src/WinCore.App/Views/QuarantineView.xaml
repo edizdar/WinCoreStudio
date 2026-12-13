@@ -1,0 +1,55 @@
+<UserControl x:Class="WinCore.App.Views.QuarantineView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <DockPanel Grid.Row="0" Margin="0,0,0,10">
+            <WrapPanel DockPanel.Dock="Right">
+                <Button x:Name="BtnRestorePoint" Content="+ Sistem Geri Yükleme Noktası" Style="{StaticResource SuccessButton}" Margin="0,0,8,0" Click="BtnRestorePoint_Click"/>
+                <Button x:Name="BtnRefresh" Content="Yenile" Style="{StaticResource PrimaryButton}" Click="BtnRefresh_Click"/>
+            </WrapPanel>
+            <StackPanel>
+                <TextBlock x:Name="TxtTitle" Text="Geri Al (Atomik Karantina)" FontSize="19" FontWeight="Bold"/>
+                <TextBlock x:Name="TxtSub" Text="Silinen dosya, klasör ve kayıt defteri anahtarları ZIP + .reg olarak saklanır ve tek tıkla geri yüklenebilir" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+            </StackPanel>
+        </DockPanel>
+
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="1.2*"/>
+                <ColumnDefinition Width="12"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <DataGrid x:Name="GridSessions" Grid.Column="0" SelectionChanged="GridSessions_SelectionChanged">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Uygulama / Oturum" Binding="{Binding AppName}" Width="1.3*"/>
+                    <DataGridTextColumn Header="Tarih" Binding="{Binding CreatedAt}" Width="150"/>
+                    <DataGridTextColumn Header="Dosya" Binding="{Binding Files.Count}" Width="70"/>
+                    <DataGridTextColumn Header="Kayıt" Binding="{Binding RegistryEntries.Count}" Width="70"/>
+                </DataGrid.Columns>
+            </DataGrid>
+
+            <Border Grid.Column="2" Style="{StaticResource CardBorder}">
+                <DockPanel>
+                    <TextBlock x:Name="LblPreview" DockPanel.Dock="Top" Text="Karantina İçeriği Önizleme" FontWeight="Bold" FontSize="13.5" Margin="0,0,0,8"/>
+                    <ListBox x:Name="ListPreview" Background="{DynamicResource InputBgBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderBrush}" FontFamily="Consolas" FontSize="11.5"/>
+                </DockPanel>
+            </Border>
+        </Grid>
+
+        <DockPanel Grid.Row="2" Margin="0,10,0,0">
+            <WrapPanel DockPanel.Dock="Right">
+                <Button x:Name="BtnOpenFolder" Content="Klasörü Aç" Style="{StaticResource ModernButton}" Margin="0,0,8,0" Click="BtnOpenFolder_Click"/>
+                <Button x:Name="BtnPurge" Content="Yedeği Sil" Style="{StaticResource DangerButton}" Margin="0,0,8,0" Click="BtnPurge_Click"/>
+                <Button x:Name="BtnRestore" Content="Seçili Oturumu Geri Yükle" Style="{StaticResource SuccessButton}" Click="BtnRestore_Click"/>
+            </WrapPanel>
+            <TextBlock x:Name="TxtCount" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}"/>
+        </DockPanel>
+    </Grid>
+</UserControl>

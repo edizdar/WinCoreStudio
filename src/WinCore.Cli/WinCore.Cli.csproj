@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <AssemblyName>wincore</AssemblyName>
+    <RootNamespace>WinCore.Cli</RootNamespace>
+    <ApplicationIcon>..\WinCore.App\Assets\wincore.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\WinCore.Shared\WinCore.Shared.csproj" />
+    <ProjectReference Include="..\WinCore.Cleaner\WinCore.Cleaner.csproj" />
+    <ProjectReference Include="..\WinCore.Features\WinCore.Features.csproj" />
+    <ProjectReference Include="..\WinCore.Network\WinCore.Network.csproj" />
+    <ProjectReference Include="..\WinCore.Optimize\WinCore.Optimize.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="Albacore.ViVe">
+      <HintPath>..\..\libs\Albacore.ViVe.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="..\..\data\**\*">
+      <Link>data\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+</Project>

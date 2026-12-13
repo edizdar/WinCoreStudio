@@ -1,0 +1,422 @@
+using System.Diagnostics;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Navigation;
+using WinCore.App.Services;
+using WinCore.App.Views;
+using WinCore.App.Views.Dialogs;
+using WinCore.Shared;
+
+namespace WinCore.App;
+
+public partial class MainWindow : Window
+{
+    public StudioContext Context { get; }
+    private readonly string[] _startupArgs;
+    private readonly Dictionary<string, UserControl> _viewCache = new(StringComparer.OrdinalIgnoreCase);
+    private string _activeTag = "dashboard";
+    private string _latestReleaseUrl = "https://github.com/edizdar/WinCoreStudio/releases/latest";
+
+    public MainWindow(string[] startupArgs)
+    {
+        _startupArgs = startupArgs;
+        Context = new StudioContext();
+        InitializeComponent();
+
+        TxtVersionBadge.Text = $"v{UpdateCheckService.GetCurrentVersion()}";
+        TglExpertMode.IsChecked = App.Settings.IsExpertMode;
+
+        StudioLogService.LogAdded += OnLogAdded;
+        LocalizationService.LanguageChanged += OnLanguageChanged;
+        Loaded += MainWindow_Loaded;
+        Closed += MainWindow_Closed;
+
+        ApplyLocalization();
+        UpdateAdminBadge();
+        UpdateThemeButtonLabel();
+        UpdateLangButtons();
+        NavigateTo("dashboard");
+    }
+
+    private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
+    {
+        StudioLogService.Info("Studio", $"WinCore Studio v{UpdateCheckService.GetCurrentVersion()} ready. Dictionary={Context.ViVe.DictionaryCount}, Apps={Context.Catalog.Applications.Count}, Tweaks={Context.Catalog.Tweaks.Count}.");
+
+        // Optional automated screenshot capture mode for visual QA & README docs
+        for (int i = 0; i < _startupArgs.Length - 1; i++)
+        {
+            if (_startupArgs[i].Equals("--capture-screenshots", StringComparison.OrdinalIgnoreCase))
+            {
+                await CaptureDocScreenshotsAsync(_startupArgs[i + 1]);
+                Close();
+                return;
+            }
+        }
+
+        _ = CheckUpdatesSilentlyAsync();
+    }
+
+    private void MainWindow_Closed(object? sender, EventArgs e)
+    {
+        StudioLogService.LogAdded -= OnLogAdded;
+        LocalizationService.LanguageChanged -= OnLanguageChanged;
+        Context.Dispose();
+    }
+
+    public void NavigateTo(string tag)
+    {
+        _activeTag = tag;
+        SelectSidebarRadio(tag);
+
+        if (!_viewCache.TryGetValue(tag, out var view))
+        {
+            view = CreateView(tag);
+            _viewCache[tag] = view;
+        }
+
+        ViewHost.Content = view;
+        if (view is IStudioView sv)
+        {
+            sv.ApplyLocalization();
+            _ = sv.OnNavigatedToAsync();
+        }
+    }
+
+    public void SetBusy(bool busy, string? status = null)
+    {
+        Dispatcher.Invoke(() =>
+        {
+            GlobalProgress.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
+            if (!string.IsNullOrWhiteSpace(status))
+                TxtStatusBar.Text = status;
+        });
+    }
+
+    public void ShowRebootBanner()
+    {
+        Dispatcher.Invoke(() =>
+        {
+            TxtRebootBanner.Text = LocalizationService.T(
+                "Bazı değişikliklerin tam olarak etkinleşmesi için bilgisayarınızı yeniden başlatmanız önerilir.",
+                "A system restart is recommended for all changes to take full effect.");
+            RebootBanner.Visibility = Visibility.Visible;
+        });
+    }
+
+    public bool EnsureAdminOrPrompt()
+    {
+        if (PrivilegeHelper.IsRunningAsAdministrator()) return true;
+
+        var res = MessageBox.Show(
+            LocalizationService.T(
+                "Bu işlem Yönetici yetkisi gerektiriyor. WinCore Studio'yu Yönetici olarak yeniden başlatmak ister misiniz?",
+                "This operation requires Administrator privileges. Restart WinCore Studio as Administrator?"),
+            "WinCore Studio",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question);
+
+        if (res == MessageBoxResult.Yes && PrivilegeHelper.RestartAsAdministrator())
+            Close();
+
+        return false;
+    }
+
+    private UserControl CreateView(string tag) => tag switch
+    {
+        "hardware" => new HardwareView(this),
+        "optimize" => new OptimizeView(this),
+        "appstore" => new AppStoreView(this),
+        "config" => new ConfigUpdatesView(this),
+        "iso" => new Win11IsoView(this),
+        "uninstaller" => new UninstallerView(this),
+        "startup" => new StartupView(this),
+        "cleaner" => new CleanerView(this),
+        "quarantine" => new QuarantineView(this),
+        "features" => new FeatureStudioView(this),
+        "network" => new NetworkTrafficView(this),
+        "lan" => new LanScannerView(this),
+        "firewall" => new FirewallToolsView(this),
+        "about" => new AboutSettingsView(this),
+        _ => new DashboardView(this)
+    };
+
+    private void SelectSidebarRadio(string tag)
+    {
+        RadioButton? target = tag switch
+        {
+            "hardware" => NavHardware,
+            "optimize" => NavOptimize,
+            "appstore" => NavAppStore,
+            "config" => NavConfigUpdates,
+            "iso" => NavWin11Iso,
+            "uninstaller" => NavUninstaller,
+            "startup" => NavStartup,
+            "cleaner" => NavCleaner,
+            "quarantine" => NavQuarantine,
+            "features" => NavFeatures,
+            "network" => NavNetwork,
+            "lan" => NavLan,
+            "firewall" => NavFirewall,
+            "about" => NavAbout,
+            _ => NavDashboard
+        };
+        if (target != null && target.IsChecked != true)
+            target.IsChecked = true;
+    }
+
+    private void Nav_Checked(object sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded) return;
+        if (sender is RadioButton rb && rb.Tag is string tag && tag != _activeTag)
+            NavigateTo(tag);
+    }
+
+    private void OnLanguageChanged()
+    {
+        Dispatcher.Invoke(() =>
+        {
+            ApplyLocalization();
+            UpdateAdminBadge();
+            UpdateThemeButtonLabel();
+            UpdateLangButtons();
+            foreach (var v in _viewCache.Values)
+            {
+                if (v is IStudioView sv) sv.ApplyLocalization();
+            }
+        });
+    }
+
+    private void ApplyLocalization()
+    {
+        TxtHeaderSub.Text = LocalizationService.T(
+            "Sistem, Temizlik, Özellik ve Ağ Yönetim Merkezi",
+            "Unified Windows Optimization, Cleaner, Features & Network Studio");
+        TxtExpertMode.Text = App.Settings.IsExpertMode
+            ? LocalizationService.T("Uzman Modu: Açık", "Expert Mode: On")
+            : LocalizationService.T("Kolay Mod", "Easy Mode");
+        BtnHunterMode.Content = LocalizationService.T("◎ Avcı Modu", "◎ Hunter Mode");
+        BtnToggleConsole.Content = LocalizationService.T("Konsol", "Console");
+        TxtConsoleTitle.Text = LocalizationService.T("Canlı İşlem Günlüğü", "Live Operation Log");
+        BtnCopyLog.Content = LocalizationService.T("Kopyala", "Copy");
+        BtnClearLog.Content = LocalizationService.T("Temizle", "Clear");
+        TxtDevCredit.Text = LocalizationService.T("Geliştirici: Erol Dizdar", "Developer: Erol Dizdar");
+        TxtStatusBar.Text = LocalizationService.T("Hazır.", "Ready.");
+
+        LblNavDashboard.Text = LocalizationService.T("Genel Bakış", "Dashboard");
+        LblGrpSystem.Text = LocalizationService.T("SİSTEM & PERFORMANS", "SYSTEM & PERFORMANCE");
+        LblNavHardware.Text = LocalizationService.T("Donanım & Sağlık", "Hardware & Health");
+        LblNavOptimize.Text = LocalizationService.T("Performans & İnce Ayar", "Performance & Tweaks");
+        LblNavAppStore.Text = LocalizationService.T("Uygulama Mağazası", "App Store (240+)");
+        LblNavConfig.Text = LocalizationService.T("Yapılandırma & Araçlar", "Config & Tools");
+        LblNavIso.Text = LocalizationService.T("Win11 ISO / USB", "Win11 ISO / USB");
+
+        LblGrpClean.Text = LocalizationService.T("TEMİZLİK & KALDIRMA", "CLEANING & UNINSTALL");
+        LblNavUninstaller.Text = LocalizationService.T("Program Kaldırıcı", "Uninstaller");
+        LblNavStartup.Text = LocalizationService.T("Başlangıç Yöneticisi", "Startup Manager");
+        LblNavCleaner.Text = LocalizationService.T("Derin Temizlik & Bakım", "Deep Clean & Maint.");
+        LblNavQuarantine.Text = LocalizationService.T("Geri Al (Karantina)", "Undo (Quarantine)");
+
+        LblGrpFeatures.Text = LocalizationService.T("WİNDOWS 11 ÖZELLİKLER", "WINDOWS 11 FEATURES");
+        LblNavFeatures.Text = LocalizationService.T("Özellik Stüdyosu (ViVe)", "Feature Studio (ViVe)");
+
+        LblGrpNetwork.Text = LocalizationService.T("AĞ & GÜVENLİK", "NETWORK & SECURITY");
+        LblNavNetwork.Text = LocalizationService.T("Ağ Trafiği & Uygulamalar", "Traffic & Apps");
+        LblNavLan.Text = LocalizationService.T("Yerel Ağ (LAN) & Portlar", "LAN & Port Scanner");
+        LblNavFirewall.Text = LocalizationService.T("Güvenlik Duvarı & Araçlar", "Firewall & Tools");
+
+        LblGrpApp.Text = LocalizationService.T("UYGULAMA", "APPLICATION");
+        LblNavAbout.Text = LocalizationService.T("Hakkında & Ayarlar", "About & Settings");
+    }
+
+    private void UpdateAdminBadge()
+    {
+        bool isAdmin = PrivilegeHelper.IsRunningAsAdministrator();
+        TxtAdminBadge.Text = isAdmin
+            ? LocalizationService.T("✓ Yönetici Aktif", "✓ Admin Active")
+            : LocalizationService.T("⚠ Yönetici Ol", "⚠ Elevate Admin");
+        BtnAdminBadge.Background = (Brush)FindResource(isAdmin ? "SuccessBgBrush" : "WarningBgBrush");
+        BtnAdminBadge.BorderBrush = (Brush)FindResource(isAdmin ? "SuccessBrush" : "WarningBrush");
+        TxtAdminBadge.Foreground = (Brush)FindResource(isAdmin ? "SuccessBrush" : "WarningBrush");
+    }
+
+    private void UpdateThemeButtonLabel()
+    {
+        BtnThemeToggle.Content = App.IsDarkThemeActive
+            ? LocalizationService.T("Açık Tema", "Light Theme")
+            : LocalizationService.T("Koyu Tema", "Dark Theme");
+    }
+
+    private void UpdateLangButtons()
+    {
+        bool tr = LocalizationService.IsTurkish;
+        BtnLangTr.Style = (Style)FindResource(tr ? "PrimaryButton" : "GhostButton");
+        BtnLangEn.Style = (Style)FindResource(tr ? "GhostButton" : "PrimaryButton");
+    }
+
+    private void BtnLangTr_Click(object sender, RoutedEventArgs e)
+    {
+        App.Settings.Language = "TR";
+        App.Settings.Save();
+        LocalizationService.SetLanguage("TR");
+    }
+
+    private void BtnLangEn_Click(object sender, RoutedEventArgs e)
+    {
+        App.Settings.Language = "EN";
+        App.Settings.Save();
+        LocalizationService.SetLanguage("EN");
+    }
+
+    private void BtnThemeToggle_Click(object sender, RoutedEventArgs e)
+    {
+        var next = App.IsDarkThemeActive ? "Light" : "Dark";
+        App.Settings.Theme = next;
+        App.Settings.Save();
+        App.ApplyTheme(next);
+        UpdateThemeButtonLabel();
+        UpdateAdminBadge();
+    }
+
+    private void TglExpertMode_Click(object sender, RoutedEventArgs e)
+    {
+        App.Settings.IsExpertMode = TglExpertMode.IsChecked == true;
+        App.Settings.Save();
+        ApplyLocalization();
+        foreach (var v in _viewCache.Values)
+            if (v is IStudioView sv) sv.ApplyLocalization();
+    }
+
+    private void BtnAdminBadge_Click(object sender, RoutedEventArgs e)
+    {
+        if (PrivilegeHelper.IsRunningAsAdministrator()) return;
+        if (PrivilegeHelper.RestartAsAdministrator())
+            Close();
+    }
+
+    private void BtnHunterMode_Click(object sender, RoutedEventArgs e)
+    {
+        var hunter = new HunterWindow(this);
+        hunter.Show();
+    }
+
+    private void BtnToggleConsole_Click(object sender, RoutedEventArgs e)
+    {
+        ConsoleDrawer.Visibility = ConsoleDrawer.Visibility == Visibility.Visible
+            ? Visibility.Collapsed
+            : Visibility.Visible;
+    }
+
+    private void BtnCopyLog_Click(object sender, RoutedEventArgs e)
+    {
+        if (!string.IsNullOrEmpty(TxtConsoleLog.Text))
+            Clipboard.SetText(TxtConsoleLog.Text);
+    }
+
+    private void BtnClearLog_Click(object sender, RoutedEventArgs e)
+    {
+        StudioLogService.Clear();
+        TxtConsoleLog.Clear();
+    }
+
+    private void OnLogAdded(StudioLogEntry entry)
+    {
+        Dispatcher.BeginInvoke(() =>
+        {
+            TxtConsoleLog.AppendText(entry.FormattedLine + Environment.NewLine);
+            TxtConsoleLog.ScrollToEnd();
+            TxtStatusBar.Text = entry.Message;
+        });
+    }
+
+    private async Task CheckUpdatesSilentlyAsync()
+    {
+        var res = await Context.UpdateChecker.CheckForUpdatesAsync();
+        if (res.Success && res.IsUpdateAvailable)
+        {
+            _latestReleaseUrl = res.ReleaseUrl;
+            Dispatcher.Invoke(() =>
+            {
+                TxtUpdateBanner.Text = LocalizationService.Format(
+                    "Yeni sürüm mevcut: v{0} (Mevcut: v{1})",
+                    "New version available: v{0} (Current: v{1})",
+                    res.LatestVersion, res.CurrentVersion);
+                BtnOpenRelease.Content = LocalizationService.T("İndir / İncele", "Download / View");
+                UpdateBanner.Visibility = Visibility.Visible;
+            });
+        }
+    }
+
+    private void BtnOpenRelease_Click(object sender, RoutedEventArgs e)
+    {
+        Process.Start(new ProcessStartInfo(_latestReleaseUrl) { UseShellExecute = true });
+    }
+
+    private void BtnCloseUpdateBanner_Click(object sender, RoutedEventArgs e) => UpdateBanner.Visibility = Visibility.Collapsed;
+    private void BtnCloseRebootBanner_Click(object sender, RoutedEventArgs e) => RebootBanner.Visibility = Visibility.Collapsed;
+
+    private void Hyperlink_RequestNavigate(object sender, RequestNavigateEventArgs e)
+    {
+        Process.Start(new ProcessStartInfo(e.Uri.AbsoluteUri) { UseShellExecute = true });
+        e.Handled = true;
+    }
+
+    private void MainWindow_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.F5 && ViewHost.Content is IStudioView sv)
+        {
+            _ = sv.OnNavigatedToAsync();
+            e.Handled = true;
+        }
+    }
+
+    private async Task CaptureDocScreenshotsAsync(string outDir)
+    {
+        Directory.CreateDirectory(outDir);
+        var origLang = App.Settings.Language;
+        var origTheme = App.Settings.Theme;
+
+        try
+        {
+            App.ApplyTheme("Dark");
+            LocalizationService.SetLanguage("TR");
+            await CaptureOneAsync("dashboard", Path.Combine(outDir, "01-dashboard-dark-tr.png"), 700);
+            await CaptureOneAsync("optimize", Path.Combine(outDir, "02-optimize-dark-tr.png"), 700);
+            await CaptureOneAsync("uninstaller", Path.Combine(outDir, "03-uninstaller-dark-tr.png"), 1200);
+            await CaptureOneAsync("features", Path.Combine(outDir, "04-features-dark-tr.png"), 800);
+            await CaptureOneAsync("network", Path.Combine(outDir, "05-network-dark-tr.png"), 1200);
+            await CaptureOneAsync("lan", Path.Combine(outDir, "06-lan-dark-tr.png"), 700);
+
+            App.ApplyTheme("Light");
+            LocalizationService.SetLanguage("EN");
+            await CaptureOneAsync("dashboard", Path.Combine(outDir, "07-dashboard-light-en.png"), 700);
+            await CaptureOneAsync("features", Path.Combine(outDir, "08-features-light-en.png"), 700);
+        }
+        finally
+        {
+            App.ApplyTheme(origTheme);
+            LocalizationService.SetLanguage(origLang);
+        }
+    }
+
+    private async Task CaptureOneAsync(string tag, string outputPng, int waitMs)
+    {
+        NavigateTo(tag);
+        await Task.Delay(waitMs);
+        UpdateLayout();
+        await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Render);
+
+        var dpi = VisualTreeHelper.GetDpi(this);
+        int w = Math.Max(1, (int)(ActualWidth * dpi.DpiScaleX));
+        int h = Math.Max(1, (int)(ActualHeight * dpi.DpiScaleY));
+        var rtb = new RenderTargetBitmap(w, h, dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);
+        rtb.Render(this);
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(rtb));
+        await using var fs = File.Create(outputPng);
+        encoder.Save(fs);
+    }
+}

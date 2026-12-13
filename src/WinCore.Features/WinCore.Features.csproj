@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>WinCore.Features</RootNamespace>
+    <AssemblyName>WinCore.Features</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\WinCore.Shared\WinCore.Shared.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="Albacore.ViVe">
+      <HintPath>..\..\libs\Albacore.ViVe.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+  </ItemGroup>
+</Project>

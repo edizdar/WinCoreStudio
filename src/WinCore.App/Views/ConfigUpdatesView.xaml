@@ -1,0 +1,222 @@
+<UserControl x:Class="WinCore.App.Views.ConfigUpdatesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Margin="0,0,0,10">
+            <TextBlock x:Name="TxtTitle" Text="Yapılandırma, Güncelleme &amp; Windows Araçları" FontSize="19" FontWeight="Bold"/>
+            <TextBlock x:Name="TxtSub" Text="İsteğe bağlı Windows bileşenleri (DISM), Güncelleme Profilleri, sistem onarımları ve 42+ yerleşik Windows aracı" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+        </StackPanel>
+
+        <TabControl Grid.Row="1">
+            <!-- Sub-tab 1: Windows Features & DISM Capabilities -->
+            <TabItem x:Name="TabFeatures" Header="Windows Özellikleri &amp; DISM">
+                <Grid Margin="0,10,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Xbox GameDVR Banner -->
+                    <Border Grid.Row="0" Style="{StaticResource CardBorder}" Margin="0,0,0,10" Padding="12">
+                        <DockPanel>
+                            <ToggleButton DockPanel.Dock="Right" x:Name="TglGameDvr" Style="{StaticResource ModernSwitchToggle}" Click="TglGameDvr_Click" VerticalAlignment="Center"/>
+                            <StackPanel>
+                                <TextBlock x:Name="LblGameDvr" Text="Xbox Game Bar / GameDVR Arka Plan Kaydı" FontWeight="SemiBold" FontSize="13.5"/>
+                                <TextBlock x:Name="TxtGameDvrStatus" Text="Durum okunuyor..." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+
+                    <!-- Enable Optional Features (WinUtil) -->
+                    <Border Grid.Row="1" Style="{StaticResource CardBorder}" Margin="0,0,0,10">
+                        <DockPanel>
+                            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                                <Button DockPanel.Dock="Right" x:Name="BtnEnableWinFeatures" Content="Seçili Özellikleri Etkinleştir" Style="{StaticResource SuccessButton}" Click="BtnEnableWinFeatures_Click"/>
+                                <TextBlock x:Name="LblOptFeat" Text="İsteğe Bağlı Windows Özellikleri (WSL, Hyper-V, .NET, Sandbox...)" FontWeight="Bold" FontSize="13.5" VerticalAlignment="Center"/>
+                            </DockPanel>
+                            <DataGrid x:Name="GridWinFeatures">
+                                <DataGrid.Columns>
+                                    <DataGridTemplateColumn Header="Seç" Width="46">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center"/>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTextColumn Header="Özellik" Binding="{Binding Content}" Width="1.2*"/>
+                                    <DataGridTextColumn Header="Açıklama" Binding="{Binding Description}" Width="2*"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </DockPanel>
+                    </Border>
+
+                    <!-- Remove DISM Capabilities (CleanSweep) -->
+                    <Border Grid.Row="2" Style="{StaticResource CardBorder}">
+                        <DockPanel>
+                            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                                <Button DockPanel.Dock="Right" x:Name="BtnLoadCaps" Content="DISM Bileşenlerini Tara" Style="{StaticResource PrimaryButton}" Click="BtnLoadCaps_Click"/>
+                                <TextBlock x:Name="LblDismCaps" Text="Kaldırılabilir Gömülü Windows Bileşenleri (DISM)" FontWeight="Bold" FontSize="13.5" VerticalAlignment="Center"/>
+                            </DockPanel>
+                            <DataGrid x:Name="GridCapabilities">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Bileşen" Binding="{Binding DisplayName}" Width="1.1*"/>
+                                    <DataGridTextColumn Header="Açıklama" Binding="{Binding Description}" Width="1.6*"/>
+                                    <DataGridTextColumn Header="DISM Adı" Binding="{Binding Name}" Width="1.2*"/>
+                                    <DataGridTemplateColumn Header="İşlem" Width="100">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Button Content="Kaldır" Style="{StaticResource DangerButton}" Padding="10,3" FontSize="11.5" Tag="{Binding}" Click="BtnRemoveCap_Click"/>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </DockPanel>
+                    </Border>
+                </Grid>
+            </TabItem>
+
+            <!-- Sub-tab 2: Windows Update Profiles -->
+            <TabItem x:Name="TabUpdates" Header="Windows Update Profilleri">
+                <UniformGrid Columns="3" Margin="0,12,0,0" VerticalAlignment="Top">
+                    <Border Style="{StaticResource CardBorder}" Margin="0,0,10,0">
+                        <StackPanel>
+                            <TextBlock x:Name="LblUpdSecTitle" Text="Güvenlik Profili (Önerilen)" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource SuccessBrush}" Margin="0,0,0,6"/>
+                            <TextBlock x:Name="LblUpdSecDesc" TextWrapping="Wrap" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,14"
+                                       Text="Özellik güncellemelerini 365 gün, kalite güncellemelerini 4 gün erteler; Windows Update sürücü indirmelerini engeller."/>
+                            <Button x:Name="BtnUpdSecurity" Content="Güvenlik Profilini Uygula" Style="{StaticResource SuccessButton}" Click="BtnUpdSecurity_Click"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource CardBorder}" Margin="0,0,10,0">
+                        <StackPanel>
+                            <TextBlock x:Name="LblUpdDefTitle" Text="Varsayılan Ayarlar" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" Margin="0,0,0,6"/>
+                            <TextBlock x:Name="LblUpdDefDesc" TextWrapping="Wrap" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,14"
+                                       Text="Tüm Windows Update ilkelerini sıfırlar, WaaSMedicSvc/BITS/wuauserv servislerini ve zamanlanmış görevleri normale döndürür."/>
+                            <Button x:Name="BtnUpdDefault" Content="Varsayılana Sıfırla" Style="{StaticResource PrimaryButton}" Click="BtnUpdDefault_Click"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource CardBorder}">
+                        <StackPanel>
+                            <TextBlock x:Name="LblUpdDisTitle" Text="Güncellemeleri Devre Dışı Bırak" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource DangerBrush}" Margin="0,0,0,6"/>
+                            <TextBlock x:Name="LblUpdDisDesc" TextWrapping="Wrap" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,14"
+                                       Text="Windows Update servislerini ve görevlerini durdurur. Yalnızca özel test veya kapalı ortamlar için önerilir."/>
+                            <Button x:Name="BtnUpdDisable" Content="Güncellemeleri Kapat" Style="{StaticResource DangerButton}" Click="BtnUpdDisable_Click"/>
+                        </StackPanel>
+                    </Border>
+                </UniformGrid>
+            </TabItem>
+
+            <!-- Sub-tab 3: Repairs & 42+ Unified Windows Tools -->
+            <TabItem x:Name="TabTools" Header="Onarımlar &amp; 42+ Windows Aracı">
+                <Grid Margin="0,10,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Quick System Repairs Strip -->
+                    <Border Grid.Row="0" Style="{StaticResource CardBorder}" Margin="0,0,0,10" Padding="10">
+                        <WrapPanel>
+                            <Button x:Name="BtnRepDismSfc" Content="CHKDSK + SFC + DISM Onarım" Style="{StaticResource PrimaryButton}" Margin="0,0,8,4" Tag="dism_sfc" Click="BtnRepair_Click"/>
+                            <Button x:Name="BtnRepWu" Content="Windows Update Onar" Style="{StaticResource ModernButton}" Margin="0,0,8,4" Tag="wu_repair" Click="BtnRepair_Click"/>
+                            <Button x:Name="BtnRepNet" Content="Ağ Yığınını Sıfırla" Style="{StaticResource ModernButton}" Margin="0,0,8,4" Tag="net_reset" Click="BtnRepair_Click"/>
+                            <Button x:Name="BtnRepNtp" Content="NTP Saat Eşitle" Style="{StaticResource ModernButton}" Margin="0,0,8,4" Tag="ntp_pool" Click="BtnRepair_Click"/>
+                            <Button x:Name="BtnRepSsh" Content="OpenSSH Server Kur" Style="{StaticResource ModernButton}" Margin="0,0,8,4" Tag="openssh" Click="BtnRepair_Click"/>
+                            <Button x:Name="BtnRepAutoLogon" Content="Autologon" Style="{StaticResource ModernButton}" Margin="0,0,8,4" Tag="autologon" Click="BtnRepair_Click"/>
+                            <Button x:Name="BtnGodMode" Content="★ God Mode Oluştur" Style="{StaticResource WarningButton}" Margin="0,0,0,4" Click="BtnGodMode_Click"/>
+                        </WrapPanel>
+                    </Border>
+
+                    <!-- Search bar -->
+                    <DockPanel Grid.Row="1" Margin="0,0,0,10">
+                        <TextBlock x:Name="TxtToolsCount" DockPanel.Dock="Right" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                        <TextBox x:Name="TxtToolSearch" Width="320" Tag="42+ Windows aracı ve klasik panel içinde ara..." TextChanged="TxtToolSearch_TextChanged" HorizontalAlignment="Left"/>
+                    </DockPanel>
+
+                    <!-- 3-Column Tool Cards -->
+                    <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+                        <ItemsControl x:Name="ListTools">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Columns="3"/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Style="{StaticResource HeroCardButton}" Margin="0,0,10,10" Padding="12" Tag="{Binding}" Click="BtnLaunchTool_Click">
+                                        <StackPanel>
+                                            <DockPanel Margin="0,0,0,4">
+                                                <Border DockPanel.Dock="Right" Background="{DynamicResource BadgeBgBrush}" CornerRadius="5" Padding="6,2">
+                                                    <TextBlock Text="{Binding Category}" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                                </Border>
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock FontFamily="Segoe MDL2 Assets" Text="{Binding IconGlyph}" FontSize="15" Foreground="{DynamicResource AccentBrush}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13"/>
+                                                </StackPanel>
+                                            </DockPanel>
+                                            <TextBlock Text="{Binding Description}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Grid>
+            </TabItem>
+
+            <!-- Sub-tab 4: Interactive Windows Services Manager (Wintoys) -->
+            <TabItem x:Name="TabServices" Header="Hizmetler (Wintoys)">
+                <Grid Margin="0,10,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <Border Grid.Row="0" Style="{StaticResource CardBorder}" Margin="0,0,0,10" Padding="10">
+                        <DockPanel>
+                            <WrapPanel DockPanel.Dock="Right">
+                                <ComboBox x:Name="CmbSvcFilter" Width="130" SelectedIndex="0" Margin="0,0,8,0" SelectionChanged="SvcFilterChanged">
+                                    <ComboBoxItem Content="Tümü"/>
+                                    <ComboBoxItem Content="Çalışıyor"/>
+                                    <ComboBoxItem Content="Durduruldu"/>
+                                </ComboBox>
+                                <Button x:Name="BtnLoadServices" Content="Hizmetleri Tara" Style="{StaticResource PrimaryButton}" Click="BtnLoadServices_Click"/>
+                            </WrapPanel>
+                            <TextBox x:Name="TxtSvcSearch" Width="300" Tag="Hizmet adı veya görünen ad ara..." TextChanged="TxtSvcSearch_TextChanged" HorizontalAlignment="Left"/>
+                        </DockPanel>
+                    </Border>
+
+                    <DataGrid x:Name="GridServices" Grid.Row="1">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Hizmet Adı" Binding="{Binding Name}" Width="160"/>
+                            <DataGridTextColumn Header="Görünen Ad" Binding="{Binding DisplayName}" Width="1.4*"/>
+                            <DataGridTextColumn Header="Durum" Binding="{Binding Status}" Width="95"/>
+                            <DataGridTextColumn Header="Başlangıç" Binding="{Binding StartType}" Width="105"/>
+                            <DataGridTextColumn Header="Açıklama" Binding="{Binding Description}" Width="1.8*"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+
+                    <DockPanel Grid.Row="2" Margin="0,10,0,0">
+                        <WrapPanel DockPanel.Dock="Right">
+                            <Button x:Name="BtnSvcStart" Content="Başlat" Style="{StaticResource SuccessButton}" Margin="0,0,6,0" Click="BtnSvcStart_Click"/>
+                            <Button x:Name="BtnSvcStop" Content="Durdur" Style="{StaticResource DangerButton}" Margin="0,0,6,0" Click="BtnSvcStop_Click"/>
+                            <Button x:Name="BtnSvcRestart" Content="Yeniden Başlat" Style="{StaticResource WarningButton}" Margin="0,0,10,0" Click="BtnSvcRestart_Click"/>
+                            <Button x:Name="BtnSvcAuto" Content="Otomatik" Style="{StaticResource ModernButton}" Margin="0,0,4,0" Click="BtnSvcAuto_Click"/>
+                            <Button x:Name="BtnSvcManual" Content="Elle" Style="{StaticResource ModernButton}" Margin="0,0,4,0" Click="BtnSvcManual_Click"/>
+                            <Button x:Name="BtnSvcDisable" Content="Devre Dışı" Style="{StaticResource ModernButton}" Click="BtnSvcDisable_Click"/>
+                        </WrapPanel>
+                        <TextBlock x:Name="TxtSvcCount" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                    </DockPanel>
+                </Grid>
+            </TabItem>
+        </TabControl>
+    </Grid>
+</UserControl>

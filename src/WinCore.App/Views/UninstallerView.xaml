@@ -1,0 +1,181 @@
+<UserControl x:Class="WinCore.App.Views.UninstallerView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Margin="0,0,0,10">
+            <TextBlock x:Name="TxtTitle" Text="Program Kaldırıcı, Store (AppX) &amp; Tarayıcı Eklentileri" FontSize="19" FontWeight="Bold"/>
+            <TextBlock x:Name="TxtSub" Text="Win32, MSIX, Scoop ve Chocolatey programlarını kalıntısız kaldırın; yerleşik 34 Store uygulamasını ve tarayıcı eklentilerini yönetin" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+        </StackPanel>
+
+        <TabControl Grid.Row="1">
+            <!-- Sub-tab 1: Installed Programs (CleanSweep Engine) -->
+            <TabItem x:Name="TabInstalled" Header="Yüklü Programlar">
+                <Grid Margin="0,10,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Search + Export + Refresh -->
+                    <DockPanel Grid.Row="0" Margin="0,0,0,8">
+                        <WrapPanel DockPanel.Dock="Right">
+                            <CheckBox x:Name="ChkShowSystem" Content="Sistem Bileşenleri" Margin="0,0,10,0" Checked="FilterChanged" Unchecked="FilterChanged"/>
+                            <Button x:Name="BtnExportApps" Content="HTML / CSV Dışa Aktar" Style="{StaticResource ModernButton}" Margin="0,0,8,0" Click="BtnExportApps_Click"/>
+                            <Button x:Name="BtnRefreshApps" Content="Yenile" Style="{StaticResource PrimaryButton}" Click="BtnRefreshApps_Click"/>
+                        </WrapPanel>
+                        <TextBox x:Name="TxtAppSearch" Width="300" Tag="Program, yapımcı veya sürüm ara..." TextChanged="TxtAppSearch_TextChanged" HorizontalAlignment="Left"/>
+                    </DockPanel>
+
+                    <!-- Source Filter Chips -->
+                    <WrapPanel Grid.Row="1" Margin="0,0,0,8">
+                        <RadioButton x:Name="ChipAll" GroupName="AppSrc" Style="{StaticResource FilterChip}" Content="Tümü" IsChecked="True" Tag="All" Checked="FilterChanged"/>
+                        <RadioButton x:Name="ChipWin32" GroupName="AppSrc" Style="{StaticResource FilterChip}" Content="Win32 / MSI" Tag="Win32" Checked="FilterChanged"/>
+                        <RadioButton x:Name="ChipMsix" GroupName="AppSrc" Style="{StaticResource FilterChip}" Content="Store / MSIX" Tag="Msix" Checked="FilterChanged"/>
+                        <RadioButton x:Name="ChipScoop" GroupName="AppSrc" Style="{StaticResource FilterChip}" Content="Scoop" Tag="Scoop" Checked="FilterChanged"/>
+                        <RadioButton x:Name="ChipChoco" GroupName="AppSrc" Style="{StaticResource FilterChip}" Content="Chocolatey" Tag="Chocolatey" Checked="FilterChanged"/>
+                    </WrapPanel>
+
+                    <!-- Apps DataGrid -->
+                    <DataGrid x:Name="GridApps" Grid.Row="2">
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Header="Seç" Width="44">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <CheckBox IsChecked="{Binding IsChecked, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="" Width="34">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Image Source="{Binding Icon}" Width="20" Height="20" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn x:Name="ColName" Header="Program" Binding="{Binding App.Name}" Width="1.6*"/>
+                            <DataGridTextColumn x:Name="ColPub" Header="Yayıncı" Binding="{Binding App.Publisher}" Width="1.1*"/>
+                            <DataGridTextColumn x:Name="ColVer" Header="Sürüm" Binding="{Binding App.Version}" Width="95"/>
+                            <DataGridTextColumn x:Name="ColSize" Header="Boyut" Binding="{Binding App.FormattedSize}" Width="88"/>
+                            <DataGridTextColumn x:Name="ColDate" Header="Tarih" Binding="{Binding FormattedInstallDate}" Width="92"/>
+                            <DataGridTextColumn x:Name="ColSrc" Header="Kaynak" Binding="{Binding App.Source}" Width="82"/>
+                            <DataGridTemplateColumn x:Name="ColAct" Header="İşlem" Width="100">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Button Content="{Binding ActionButtonText}" Style="{StaticResource DangerButton}"
+                                                IsEnabled="{Binding CanUninstall}" Padding="10,3" FontSize="11.5"
+                                                Tag="{Binding}" Click="BtnInlineUninstall_Click"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+
+                    <!-- Bottom Action Bar -->
+                    <DockPanel Grid.Row="3" Margin="0,10,0,0">
+                        <WrapPanel DockPanel.Dock="Right">
+                            <Button x:Name="BtnPreviewScan" Content="Artık Tara (Önizleme)" Style="{StaticResource ModernButton}" Margin="0,0,8,0" Click="BtnPreviewScan_Click"/>
+                            <Button x:Name="BtnForceUninstall" Content="Zorla Kaldır" Style="{StaticResource WarningButton}" Margin="0,0,8,0" Click="BtnForceUninstall_Click"/>
+                            <Button x:Name="BtnBatchUninstall" Content="Seçilenleri Toplu Kaldır" Style="{StaticResource DangerButton}" Click="BtnBatchUninstall_Click"/>
+                        </WrapPanel>
+                        <TextBlock x:Name="TxtAppsCount" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                    </DockPanel>
+                </Grid>
+            </TabItem>
+
+            <!-- Sub-tab 2: Built-in Store / AppX (34 Curated) -->
+            <TabItem x:Name="TabAppx" Header="Yerleşik Store / AppX (34)">
+                <Grid Margin="0,10,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <DockPanel Grid.Row="0" Margin="0,0,0,8">
+                        <WrapPanel DockPanel.Dock="Right">
+                            <Button x:Name="BtnAppxPreset" Content="Önerilen Temizlik Seç" Style="{StaticResource WarningButton}" Margin="0,0,8,0" Click="BtnAppxPreset_Click"/>
+                            <Button x:Name="BtnRefreshAppx" Content="Durumu Tara" Style="{StaticResource PrimaryButton}" Click="BtnRefreshAppx_Click"/>
+                        </WrapPanel>
+                        <TextBlock x:Name="TxtAppxInfo" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}"
+                                   Text="Windows ile yüklü gelen 34 Microsoft Store uygulamasını güvenle kaldırabilir veya yeniden kurabilirsiniz."/>
+                    </DockPanel>
+
+                    <DataGrid x:Name="GridAppx" Grid.Row="1">
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Header="Seç" Width="46">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="Uygulama" Binding="{Binding Content}" Width="1.1*"/>
+                            <DataGridTextColumn Header="Kategori" Binding="{Binding Category}" Width="150"/>
+                            <DataGridTextColumn Header="Açıklama" Binding="{Binding Description}" Width="1.8*"/>
+                            <DataGridTemplateColumn Header="Kurulu" Width="74">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="✓" Foreground="{DynamicResource SuccessBrush}" FontWeight="Bold" FontSize="14"
+                                                   Visibility="{Binding IsInstalled, Converter={StaticResource BoolToVisConverter}}" HorizontalAlignment="Center"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="Yeniden Kur" Width="110">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Button Content="Kur" Style="{StaticResource ModernButton}" Padding="10,3" FontSize="11.5" Tag="{Binding}" Click="BtnReinstallAppx_Click"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+
+                    <DockPanel Grid.Row="2" Margin="0,10,0,0">
+                        <Button DockPanel.Dock="Right" x:Name="BtnRemoveAppx" Content="Seçili AppX Uygulamalarını Kaldır" Style="{StaticResource DangerButton}" Click="BtnRemoveAppx_Click"/>
+                        <TextBlock x:Name="TxtAppxCount" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                    </DockPanel>
+                </Grid>
+            </TabItem>
+
+            <!-- Sub-tab 3: Browser Extensions -->
+            <TabItem x:Name="TabBrowsers" Header="Tarayıcı Eklentileri">
+                <Grid Margin="0,10,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <DockPanel Grid.Row="0" Margin="0,0,0,8">
+                        <Button DockPanel.Dock="Right" x:Name="BtnScanExt" Content="Eklentileri Tara" Style="{StaticResource PrimaryButton}" Click="BtnScanExt_Click"/>
+                        <TextBlock x:Name="TxtExtInfo" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}"
+                                   Text="Chrome, Edge, Brave, Vivaldi, Opera ve Firefox tarayıcılarındaki eklentiler (karantina yedekli kaldırma)."/>
+                    </DockPanel>
+
+                    <DataGrid x:Name="GridExtensions" Grid.Row="1">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Tarayıcı" Binding="{Binding BrowserName}" Width="120"/>
+                            <DataGridTextColumn Header="Profil" Binding="{Binding ProfileName}" Width="100"/>
+                            <DataGridTextColumn Header="Eklenti Adı" Binding="{Binding Name}" Width="1.3*"/>
+                            <DataGridTextColumn Header="Sürüm" Binding="{Binding Version}" Width="90"/>
+                            <DataGridTextColumn Header="Konum" Binding="{Binding InstallPath}" Width="1.8*"/>
+                            <DataGridTemplateColumn Header="İşlem" Width="100">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Button Content="Kaldır" Style="{StaticResource DangerButton}" Padding="10,3" FontSize="11.5" Tag="{Binding}" Click="BtnRemoveExt_Click"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </TabItem>
+        </TabControl>
+    </Grid>
+</UserControl>

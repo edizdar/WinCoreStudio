@@ -1,0 +1,32 @@
+<Window x:Class="WinCore.App.Views.Dialogs.ForcedUninstallWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Zorla Program Kaldır — WinCore Studio"
+        Width="560" Height="360" WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
+        Background="{DynamicResource AppBgBrush}" Foreground="{DynamicResource TextPrimaryBrush}"
+        FontFamily="Segoe UI Variable, Segoe UI">
+    <StackPanel Margin="18">
+        <TextBlock x:Name="TxtTitle" Text="Zorla Program Kaldır (Bozuk Kaldırıcı / Klasör)" FontSize="16" FontWeight="Bold" Margin="0,0,0,12"/>
+
+        <TextBlock Text="Program Adı:" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4"/>
+        <TextBox x:Name="TxtAppName" Margin="0,0,0,10"/>
+
+        <TextBlock Text="Kurulum Klasörü (İsteğe Bağlı):" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4"/>
+        <DockPanel Margin="0,0,0,12">
+            <Button DockPanel.Dock="Right" Content="Gözat..." Style="{StaticResource ModernButton}" Margin="8,0,0,0" Click="BtnBrowseDir_Click"/>
+            <TextBox x:Name="TxtFolder"/>
+        </DockPanel>
+
+        <TextBlock Text="Tarama Derinliği:" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,6"/>
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
+            <RadioButton x:Name="RbSafe" GroupName="Depth" Content="Güvenli" Margin="0,0,16,0"/>
+            <RadioButton x:Name="RbMod" GroupName="Depth" Content="Orta (Önerilen)" IsChecked="True" Margin="0,0,16,0"/>
+            <RadioButton x:Name="RbAdv" GroupName="Depth" Content="Gelişmiş"/>
+        </StackPanel>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button Content="İptal" Style="{StaticResource GhostButton}" Margin="0,0,8,0" Click="BtnCancel_Click"/>
+            <Button x:Name="BtnScanForce" Content="Tara ve Kalıntıları Göster" Style="{StaticResource DangerButton}" Click="BtnScanForce_Click"/>
+        </StackPanel>
+    </StackPanel>
+</Window>

@@ -1,0 +1,203 @@
+<UserControl x:Class="WinCore.App.Views.CleanerView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Margin="0,0,0,10">
+            <TextBlock x:Name="TxtTitle" Text="Derin Temizlik, Kayıt Defteri &amp; Bakım" FontSize="19" FontWeight="Bold"/>
+            <TextBlock x:Name="TxtSub" Text="Çöp dosya/önbellek temizliği, karantina yedekli kayıt defteri temizleyici, DriverStore/WinSxS/TRIM bakımı ve Uzman araçları" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+        </StackPanel>
+
+        <TabControl Grid.Row="1">
+            <!-- Sub-tab 1: Junk & Cache Cleaner -->
+            <TabItem x:Name="TabJunk" Header="Çöp Dosyalar &amp; Önbellek">
+                <Grid Margin="0,10,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <DockPanel Grid.Row="0" Margin="0,0,0,8">
+                        <WrapPanel DockPanel.Dock="Right">
+                            <Button x:Name="BtnJunkRec" Content="Önerilenler" Style="{StaticResource ModernButton}" Margin="0,0,6,0" Click="BtnJunkRec_Click"/>
+                            <Button x:Name="BtnJunkAll" Content="Tümünü Seç" Style="{StaticResource ModernButton}" Margin="0,0,6,0" Click="BtnJunkAll_Click"/>
+                            <Button x:Name="BtnJunkScan" Content="Seçilenleri Tara" Style="{StaticResource PrimaryButton}" Click="BtnJunkScan_Click"/>
+                        </WrapPanel>
+                        <TextBlock x:Name="TxtJunkSummary" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource CyanBrush}" Text="Taramaya hazır."/>
+                    </DockPanel>
+
+                    <DataGrid x:Name="GridJunk" Grid.Row="1">
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Header="Seç" Width="46">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="Kategori" Binding="{Binding Name}" Width="1.3*"/>
+                            <DataGridTextColumn Header="Grup" Binding="{Binding Group}" Width="100"/>
+                            <DataGridTextColumn Header="Açıklama" Binding="{Binding Description}" Width="2*"/>
+                            <DataGridTextColumn Header="Dosya" Binding="{Binding FileCount}" Width="80"/>
+                            <DataGridTextColumn Header="Boyut" Binding="{Binding FormattedSize}" Width="100"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+
+                    <DockPanel Grid.Row="2" Margin="0,10,0,0">
+                        <Button DockPanel.Dock="Right" x:Name="BtnJunkClean" Content="Seçilenleri Temizle" Style="{StaticResource SuccessButton}" Click="BtnJunkClean_Click"/>
+                        <TextBlock VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}"
+                                   Text="Kişisel belgeleriniz, fotoğraflarınız ve tarayıcı parolalarınız korunur."/>
+                    </DockPanel>
+                </Grid>
+            </TabItem>
+
+            <!-- Sub-tab 2: Registry Cleaner -->
+            <TabItem x:Name="TabRegistry" Header="Kayıt Defteri Temizleyici">
+                <Grid Margin="0,10,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <DockPanel Grid.Row="0" Margin="0,0,0,8">
+                        <Button DockPanel.Dock="Right" x:Name="BtnRegScan" Content="Kayıt Defterini Tara" Style="{StaticResource PrimaryButton}" Click="BtnRegScan_Click"/>
+                        <CheckBox x:Name="ChkRegBackup" Content="Temizlemeden önce Karantina (.reg) yedeği al (Önerilen)" IsChecked="True" VerticalAlignment="Center"/>
+                    </DockPanel>
+
+                    <DataGrid x:Name="GridRegIssues" Grid.Row="1">
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Header="Seç" Width="46">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="Kategori" Binding="{Binding CategoryName}" Width="160"/>
+                            <DataGridTextColumn Header="Kayıt Defteri Yolu" Binding="{Binding RegistryPath}" Width="1.8*"/>
+                            <DataGridTextColumn Header="Değer" Binding="{Binding ValueName}" Width="130"/>
+                            <DataGridTextColumn Header="Neden" Binding="{Binding Reason}" Width="1.4*"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+
+                    <DockPanel Grid.Row="2" Margin="0,10,0,0">
+                        <Button DockPanel.Dock="Right" x:Name="BtnRegClean" Content="Seçili Kayıtları Temizle" Style="{StaticResource SuccessButton}" Click="BtnRegClean_Click"/>
+                        <TextBlock x:Name="TxtRegCount" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                    </DockPanel>
+                </Grid>
+            </TabItem>
+
+            <!-- Sub-tab 3: Advanced System Maintenance (WinUtil-TR) -->
+            <TabItem x:Name="TabMaint" Header="Gelişmiş Bakım (DriverStore / WinSxS / TRIM)">
+                <UniformGrid Columns="2" Margin="0,12,0,0" VerticalAlignment="Top">
+                    <Button Style="{StaticResource HeroCardButton}" Margin="0,0,10,10" Tag="wu_cache" Click="BtnMaintAction_Click">
+                        <StackPanel>
+                            <TextBlock Text="Windows Update Önbelleğini Temizle" FontWeight="Bold" FontSize="13.5"/>
+                            <TextBlock Text="SoftwareDistribution\Download klasöründeki eski güncelleme artıklarını temizler." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource HeroCardButton}" Margin="0,0,0,10" Tag="driverstore" Click="BtnMaintAction_Click">
+                        <StackPanel>
+                            <TextBlock Text="Eski Sürücüleri Temizle (DriverStore)" FontWeight="Bold" FontSize="13.5"/>
+                            <TextBlock Text="pnputil ile aynı donanımın eski sürücü kopyalarını güvenle kaldırıp GB'larca alan açar." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource HeroCardButton}" Margin="0,0,10,10" Tag="winsxs" Click="BtnMaintAction_Click">
+                        <StackPanel>
+                            <TextBlock Text="WinSxS Bileşen Deposu Temizliği (DISM)" FontWeight="Bold" FontSize="13.5"/>
+                            <TextBlock Text="Eski Windows güncelleme bileşenlerini resmi DISM StartComponentCleanup ile sıkıştırır." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource HeroCardButton}" Margin="0,0,0,10" Tag="ssd_trim" Click="BtnMaintAction_Click">
+                        <StackPanel>
+                            <TextBlock Text="SSD TRIM Optimizasyonu (C:)" FontWeight="Bold" FontSize="13.5"/>
+                            <TextBlock Text="Sistem SSD sürücüsünde TRIM komutunu çalıştırarak yazma performansını korur." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource HeroCardButton}" Margin="0,0,10,0" Tag="defender_quick" Click="BtnMaintAction_Click">
+                        <StackPanel>
+                            <TextBlock Text="Microsoft Defender Hızlı Tarama" FontWeight="Bold" FontSize="13.5"/>
+                            <TextBlock Text="Yerleşik Windows Güvenliği hızlı virüs taramasını başlatır." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource HeroCardButton}" Tag="icon_cache" Click="BtnMaintAction_Click">
+                        <StackPanel>
+                            <TextBlock Text="Masaüstü Simge Önbelleğini Onar" FontWeight="Bold" FontSize="13.5"/>
+                            <TextBlock Text="Bozuk veya beyaz görünen masaüstü/uygulama simgelerini yeniler." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Button>
+                </UniformGrid>
+            </TabItem>
+
+            <!-- Sub-tab 4: Expert Power Tools (Shredder + Install Tracer + Rules) -->
+            <TabItem x:Name="TabExpertTools" Header="Uzman: Öğütücü &amp; İzleyici &amp; Kurallar">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,10,0,0">
+                    <StackPanel Margin="0,0,6,10">
+                        <!-- File Shredder -->
+                        <Border Style="{StaticResource CardBorder}" Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock x:Name="LblShredder" Text="Kalıcı Dosya Öğütücü (DoD 1 / 3 / 7 Geçiş)" FontWeight="Bold" FontSize="14" Margin="0,0,0,8"/>
+                                <DockPanel Margin="0,0,0,8">
+                                    <Button DockPanel.Dock="Right" x:Name="BtnShredRun" Content="Kalıcı Olarak Yok Et" Style="{StaticResource DangerButton}" Click="BtnShredRun_Click"/>
+                                    <ComboBox DockPanel.Dock="Right" x:Name="CmbShredMode" Width="150" SelectedIndex="1" Margin="0,0,8,0">
+                                        <ComboBoxItem Content="1 Geçiş (Hızlı)"/>
+                                        <ComboBoxItem Content="3 Geçiş (DoD)"/>
+                                        <ComboBoxItem Content="7 Geçiş (Maksimum)"/>
+                                    </ComboBox>
+                                    <Button DockPanel.Dock="Right" x:Name="BtnShredPick" Content="Dosya Ekle..." Style="{StaticResource ModernButton}" Margin="0,0,8,0" Click="BtnShredPick_Click"/>
+                                    <TextBox x:Name="TxtShredTarget" Tag="Yok edilecek dosya yolu..." Margin="0,0,8,0"/>
+                                </DockPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Driverless Install Monitor -->
+                        <Border Style="{StaticResource CardBorder}" Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock x:Name="LblTracer" Text="Sürücüsüz Kurulum İzleyici (Snapshot + FileSystemWatcher)" FontWeight="Bold" FontSize="14" Margin="0,0,0,8"/>
+                                <DockPanel Margin="0,0,0,8">
+                                    <Button DockPanel.Dock="Right" x:Name="BtnTraceStop" Content="İzlemeyi Bitir &amp; Kaydet" Style="{StaticResource SuccessButton}" IsEnabled="False" Click="BtnTraceStop_Click"/>
+                                    <Button DockPanel.Dock="Right" x:Name="BtnTraceStart" Content="İzlemeyi Başlat" Style="{StaticResource PrimaryButton}" Margin="0,0,8,0" Click="BtnTraceStart_Click"/>
+                                    <TextBox x:Name="TxtTraceName" Tag="Kurulum adı (örn. MyAppSetup)..." Margin="0,0,8,0"/>
+                                </DockPanel>
+                                <DataGrid x:Name="GridTraces" MaxHeight="140">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="İz Adı" Binding="{Binding TraceName}" Width="1.2*"/>
+                                        <DataGridTextColumn Header="Tarih" Binding="{Binding StartedAt}" Width="160"/>
+                                        <DataGridTextColumn Header="Dosya/Klasör" Binding="{Binding AddedDirectories.Count}" Width="100"/>
+                                        <DataGridTemplateColumn Header="İşlem" Width="110">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <Button Content="İzden Kaldır" Style="{StaticResource DangerButton}" Padding="8,2" FontSize="11" Tag="{Binding}" Click="BtnUninstallTrace_Click"/>
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Community Rules -->
+                        <Border Style="{StaticResource CardBorder}">
+                            <StackPanel>
+                                <TextBlock x:Name="LblRules" Text="Topluluk Kalıntı Kuralları (data/rules/*.json)" FontWeight="Bold" FontSize="14" Margin="0,0,0,8"/>
+                                <DataGrid x:Name="GridRules" MaxHeight="160">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Kural" Binding="{Binding Name}" Width="150"/>
+                                        <DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="130"/>
+                                        <DataGridTextColumn Header="Notlar" Binding="{Binding Notes}" Width="2*"/>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+    </Grid>
+</UserControl>

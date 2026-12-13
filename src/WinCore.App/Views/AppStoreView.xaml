@@ -1,0 +1,126 @@
+<UserControl x:Class="WinCore.App.Views.AppStoreView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Margin="0,0,0,10">
+            <TextBlock x:Name="TxtTitle" Text="Uygulama Mağazası (240+)" FontSize="19" FontWeight="Bold"/>
+            <TextBlock x:Name="TxtSub" Text="WinGet / Chocolatey ile 240 popüler uygulama kurulumu ve canlı github.com/edizdar açık kaynak kataloğu" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+        </StackPanel>
+
+        <TabControl Grid.Row="1">
+            <!-- Sub-tab 1: 240+ Catalog -->
+            <TabItem x:Name="TabCatalog" Header="Popüler Uygulamalar (240+)">
+                <Grid Margin="0,10,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <Border Grid.Row="0" Style="{StaticResource CardBorder}" Margin="0,0,0,10" Padding="10">
+                        <DockPanel>
+                            <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+                                <CheckBox x:Name="ChkFossOnly" Content="#FOSS" Margin="0,0,10,0" Checked="FilterChanged" Unchecked="FilterChanged"/>
+                                <ComboBox x:Name="CmbPkgMgr" Width="130" SelectedIndex="0" Margin="0,0,8,0">
+                                    <ComboBoxItem Content="WinGet" Tag="winget"/>
+                                    <ComboBoxItem Content="Chocolatey" Tag="choco"/>
+                                </ComboBox>
+                                <Button x:Name="BtnDetectInstalled" Content="Kurulu Olanları Tara" Style="{StaticResource ModernButton}" Click="BtnDetectInstalled_Click"/>
+                            </WrapPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <ComboBox x:Name="CmbAppCategory" Width="190" Margin="0,0,8,0" SelectionChanged="CmbAppCategory_SelectionChanged"/>
+                                <TextBox x:Name="TxtAppSearch" Width="250" Tag="Uygulama ara..." TextChanged="TxtAppSearch_TextChanged"/>
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+
+                    <DataGrid x:Name="GridCatalogApps" Grid.Row="1">
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Header="Seç" Width="46">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn x:Name="ColAppName" Header="Uygulama" Binding="{Binding Content}" Width="180"/>
+                            <DataGridTextColumn x:Name="ColAppCat" Header="Kategori" Binding="{Binding Category}" Width="140"/>
+                            <DataGridTextColumn x:Name="ColAppDesc" Header="Açıklama" Binding="{Binding Description}" Width="2*"/>
+                            <DataGridTextColumn Header="WinGet ID" Binding="{Binding WingetId}" Width="170"/>
+                            <DataGridTemplateColumn Header="FOSS" Width="64">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="#FOSS" Foreground="{DynamicResource SuccessBrush}" FontWeight="SemiBold"
+                                                   Visibility="{Binding IsFoss, Converter={StaticResource BoolToVisConverter}}" HorizontalAlignment="Center"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn x:Name="ColAppInst" Header="Durum" Width="84">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="✓" Foreground="{DynamicResource CyanBrush}" FontWeight="Bold" FontSize="14"
+                                                   Visibility="{Binding IsInstalled, Converter={StaticResource BoolToVisConverter}}" HorizontalAlignment="Center"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+
+                    <DockPanel Grid.Row="2" Margin="0,10,0,0">
+                        <WrapPanel DockPanel.Dock="Right">
+                            <Button x:Name="BtnClearApps" Content="Seçimi Temizle" Style="{StaticResource GhostButton}" Margin="0,0,8,0" Click="BtnClearApps_Click"/>
+                            <Button x:Name="BtnUninstallApps" Content="Seçilenleri Kaldır" Style="{StaticResource DangerButton}" Margin="0,0,8,0" Click="BtnUninstallApps_Click"/>
+                            <Button x:Name="BtnUpgradeApps" Content="Seçilenleri Güncelle" Style="{StaticResource WarningButton}" Margin="0,0,8,0" Click="BtnUpgradeApps_Click"/>
+                            <Button x:Name="BtnInstallApps" Content="Seçilenleri Kur" Style="{StaticResource SuccessButton}" Click="BtnInstallApps_Click"/>
+                        </WrapPanel>
+                        <TextBlock x:Name="TxtAppsSummary" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                    </DockPanel>
+                </Grid>
+            </TabItem>
+
+            <!-- Sub-tab 2: My Apps (github.com/edizdar) -->
+            <TabItem x:Name="TabMyApps" Header="Uygulamalarım (github.com/edizdar)">
+                <Grid Margin="0,10,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <Border Grid.Row="0" Style="{StaticResource CardBorder}" Margin="0,0,0,10" Padding="10">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" x:Name="BtnFetchMyApps" Content="Kataloğu Yükle / Yenile" Style="{StaticResource PrimaryButton}" Click="BtnFetchMyApps_Click"/>
+                            <TextBlock x:Name="TxtMyAppsInfo" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}"
+                                       Text="Erol Dizdar açık kaynaklı GitHub projeleri (rate-limit olmadan canlı çekilir)."/>
+                        </DockPanel>
+                    </Border>
+
+                    <DataGrid x:Name="GridMyApps" Grid.Row="1">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Proje" Binding="{Binding Name}" Width="180"/>
+                            <DataGridTextColumn Header="Platform" Binding="{Binding Platform}" Width="90"/>
+                            <DataGridTextColumn Header="Sürüm" Binding="{Binding LatestTag}" Width="90"/>
+                            <DataGridTextColumn Header="Dosya" Binding="{Binding PreferredAssetName}" Width="1.4*"/>
+                            <DataGridTemplateColumn Header="İşlem" Width="170">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal">
+                                            <Button Content="İndir" Style="{StaticResource SuccessButton}" Padding="10,3" FontSize="11.5" Margin="0,0,6,0"
+                                                    IsEnabled="{Binding HasDownload}" Tag="{Binding}" Click="BtnDownloadMyApp_Click"/>
+                                            <Button Content="GitHub ↗" Style="{StaticResource ModernButton}" Padding="8,3" FontSize="11.5"
+                                                    Tag="{Binding}" Click="BtnOpenMyAppRepo_Click"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </TabItem>
+        </TabControl>
+    </Grid>
+</UserControl>

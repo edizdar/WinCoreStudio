@@ -1,0 +1,109 @@
+<UserControl x:Class="WinCore.App.Views.LanScannerView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <DockPanel Grid.Row="0" Margin="0,0,0,10">
+            <StackPanel>
+                <TextBlock x:Name="TxtTitle" Text="Yerel Ağ (LAN) Cihazları &amp; Port Tarayıcı" FontSize="19" FontWeight="Bold"/>
+                <TextBlock x:Name="TxtSub" Text="Paralel Ping + SendARP keşfi, MAC OUI üretici tespiti, açık port tarama ve HTTP/SMB/RDP/SSH tek tıkla bağlantı" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+            </StackPanel>
+        </DockPanel>
+
+        <!-- Control Bar -->
+        <Border Grid.Row="1" Style="{StaticResource CardBorder}" Margin="0,0,0,10" Padding="12">
+            <DockPanel>
+                <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+                    <Button x:Name="BtnExportLan" Content="CSV / JSON" Style="{StaticResource ModernButton}" Margin="0,0,8,0" Click="BtnExportLan_Click"/>
+                    <Button x:Name="BtnCancelLan" Content="Durdur" Style="{StaticResource DangerButton}" Visibility="Collapsed" Margin="0,0,8,0" Click="BtnCancelLan_Click"/>
+                    <Button x:Name="BtnScanLan" Content="Ağı Tara" Style="{StaticResource SuccessButton}" Click="BtnScanLan_Click"/>
+                </WrapPanel>
+                <WrapPanel VerticalAlignment="Center">
+                    <TextBlock x:Name="LblCidr" Text="Alt Ağ (CIDR):" VerticalAlignment="Center" Margin="0,0,8,0" FontWeight="SemiBold"/>
+                    <TextBox x:Name="TxtCidr" Width="160" Margin="0,0,12,0"/>
+                    <Border Background="{DynamicResource BadgeBgBrush}" CornerRadius="6" Padding="8,4" Margin="0,0,6,0">
+                        <TextBlock x:Name="TxtThisPc" Text="Bu PC: —" FontSize="11.5"/>
+                    </Border>
+                    <Border Background="{DynamicResource BadgeBgBrush}" CornerRadius="6" Padding="8,4">
+                        <TextBlock x:Name="TxtGateway" Text="Ağ Geçidi: —" FontSize="11.5"/>
+                    </Border>
+                </WrapPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- Progress Strip -->
+        <Border x:Name="ScanProgressPanel" Grid.Row="2" Visibility="Collapsed" Style="{StaticResource CardBorder}" Margin="0,0,0,10" Padding="10">
+            <StackPanel>
+                <TextBlock x:Name="TxtScanStage" FontSize="12" Foreground="{DynamicResource CyanBrush}" Margin="0,0,0,4"/>
+                <ProgressBar x:Name="BarScan" Minimum="0" Maximum="100" Value="0" Height="7"/>
+            </StackPanel>
+        </Border>
+
+        <!-- Discovered Devices Card Grid -->
+        <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto">
+            <ItemsControl x:Name="ListDevices">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <UniformGrid Columns="3"/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Style="{StaticResource CardBorder}" Margin="0,0,10,10" Padding="14">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,6">
+                                    <Button DockPanel.Dock="Right" Content="Port Tara" Style="{StaticResource ModernButton}" Padding="8,3" FontSize="11" Tag="{Binding}" Click="BtnScanDevicePorts_Click"/>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock FontFamily="Segoe MDL2 Assets" Text="{Binding TypeGlyph}" FontSize="18" Foreground="{DynamicResource CyanBrush}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Ip}" FontWeight="Bold" FontSize="14"/>
+                                            <TextBlock Text="{Binding Hostname}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </DockPanel>
+
+                                <WrapPanel Margin="0,0,0,8">
+                                    <Border Background="{DynamicResource BadgeBgBrush}" CornerRadius="5" Padding="6,2" Margin="0,0,5,4">
+                                        <TextBlock Text="{Binding RttText}" FontSize="10.5" Foreground="{DynamicResource SuccessBrush}" FontWeight="SemiBold"/>
+                                    </Border>
+                                    <Border Background="{DynamicResource BadgeBgBrush}" CornerRadius="5" Padding="6,2" Margin="0,0,5,4">
+                                        <TextBlock Text="{Binding Mac}" FontSize="10.5" FontFamily="Consolas" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                    </Border>
+                                    <Border Background="{DynamicResource AccentBgBrush}" CornerRadius="5" Padding="6,2" Margin="0,0,5,4">
+                                        <TextBlock Text="{Binding Vendor}" FontSize="10.5" Foreground="{DynamicResource AccentBrush}" FontWeight="SemiBold"/>
+                                    </Border>
+                                </WrapPanel>
+
+                                <!-- Open Ports List -->
+                                <ItemsControl ItemsSource="{Binding OpenPorts}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <DockPanel Margin="0,2">
+                                                <Button DockPanel.Dock="Right" Content="{Binding ActionLabel}" Style="{StaticResource PrimaryButton}" Padding="7,2" FontSize="10.5"
+                                                        Tag="{Binding}" Click="BtnPortAction_Click"/>
+                                                <TextBlock VerticalAlignment="Center" FontSize="11.5" TextTrimming="CharacterEllipsis">
+                                                    <Run Text=":" Foreground="{DynamicResource CyanBrush}"/>
+                                                    <Run Text="{Binding Port}" FontWeight="Bold" Foreground="{DynamicResource CyanBrush}"/>
+                                                    <Run Text=" "/>
+                                                    <Run Text="{Binding Service}" FontWeight="SemiBold"/>
+                                                    <Run Text=" "/>
+                                                    <Run Text="{Binding Banner}" Foreground="{DynamicResource TextMutedBrush}"/>
+                                                </TextBlock>
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

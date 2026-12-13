@@ -1,0 +1,73 @@
+<UserControl x:Class="WinCore.App.Views.Win11IsoView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="0,0,6,12">
+            <StackPanel Margin="0,0,0,12">
+                <TextBlock x:Name="TxtTitle" Text="Win11 Özel ISO / USB Oluşturucu" FontSize="19" FontWeight="Bold"/>
+                <TextBlock x:Name="TxtSub" Text="Resmi Windows 11 ISO'sundan bloatware'siz, TPM/Microsoft hesabı engelsiz özel kurulum ISO'su veya format USB'si hazırlayın" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+            </StackPanel>
+
+            <!-- Step 1: Select & Inspect ISO -->
+            <Border Style="{StaticResource CardBorder}" Margin="0,0,0,12">
+                <StackPanel>
+                    <TextBlock x:Name="LblStep1" Text="Adım 1 — Resmi Windows 11 ISO Dosyasını Seçin ve Doğrulayın" FontSize="14.5" FontWeight="Bold" Margin="0,0,0,10"/>
+                    <DockPanel Margin="0,0,0,10">
+                        <Button DockPanel.Dock="Right" x:Name="BtnInspectIso" Content="ISO'yu Doğrula" Style="{StaticResource PrimaryButton}" Click="BtnInspectIso_Click"/>
+                        <Button DockPanel.Dock="Right" x:Name="BtnBrowseIso" Content="Gözat..." Style="{StaticResource ModernButton}" Margin="0,0,8,0" Click="BtnBrowseIso_Click"/>
+                        <TextBox x:Name="TxtIsoPath" Tag="C:\...\Win11_24H2_Turkish_x64.iso" Margin="0,0,8,0"/>
+                    </DockPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock x:Name="LblEdition" Text="Windows 11 Sürümü:" VerticalAlignment="Center" Margin="0,0,10,0" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                        <ComboBox x:Name="CmbEdition" Width="380" DisplayMemberPath="Display"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Step 2: Customize & Prepare -->
+            <Border Style="{StaticResource CardBorder}" Margin="0,0,0,12">
+                <StackPanel>
+                    <TextBlock x:Name="LblStep2" Text="Adım 2 — Özelleştirme Seçenekleri ve Hazırlama" FontSize="14.5" FontWeight="Bold" Margin="0,0,0,10"/>
+                    <WrapPanel Margin="0,0,0,10">
+                        <CheckBox x:Name="ChkBypass" Content="TPM / Secure Boot / RAM / Microsoft Hesabı engelini kaldır" IsChecked="True" Margin="0,0,20,6"/>
+                        <CheckBox x:Name="ChkDebloat" Content="Yerleşik bloatware uygulamalarını temizle" IsChecked="True" Margin="0,0,20,6"/>
+                        <CheckBox x:Name="ChkPrivacy" Content="Telemetri &amp; gizlilik ayarlarını uygula" IsChecked="True" Margin="0,0,20,6"/>
+                        <CheckBox x:Name="ChkDrivers" Content="Bu bilgisayarın sürücülerini ISO'ya enjekte et (DISM)" IsChecked="False" Margin="0,0,20,6"/>
+                    </WrapPanel>
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" x:Name="BtnPrepareIso" Content="Çalışma Klasörünü Hazırla" Style="{StaticResource SuccessButton}" Click="BtnPrepareIso_Click"/>
+                        <TextBlock x:Name="TxtWorkDirStatus" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" Text="Henüz hazırlanmadı."/>
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Step 3: Export ISO or Write Bootable USB -->
+            <Border Style="{StaticResource CardBorder}">
+                <StackPanel>
+                    <TextBlock x:Name="LblStep3" Text="Adım 3 — Önyüklenebilir ISO Dışa Aktar veya Format USB'si Yaz" FontSize="14.5" FontWeight="Bold" Margin="0,0,0,10"/>
+                    <UniformGrid Columns="2">
+                        <Border Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,0,8,0">
+                            <StackPanel>
+                                <TextBlock x:Name="LblBuildIso" Text="Özel ISO Oluştur (BIOS + UEFI)" FontWeight="Bold" FontSize="13.5" Margin="0,0,0,6"/>
+                                <TextBlock x:Name="LblBuildIsoDesc" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,12"
+                                           Text="oscdimg.exe kullanarak önyüklenebilir UDF 1.02 ISO kalıbı üretir (eksikse WinGet ile otomatik indirir)."/>
+                                <Button x:Name="BtnBuildIso" Content="ISO Dosyası Oluştur" Style="{StaticResource PrimaryButton}" IsEnabled="False" Click="BtnBuildIso_Click"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="14" Margin="8,0,0,0">
+                            <StackPanel>
+                                <TextBlock x:Name="LblWriteUsb" Text="Önyüklenebilir USB Hazırla (GPT / FAT32)" FontWeight="Bold" FontSize="13.5" Margin="0,0,0,6"/>
+                                <DockPanel Margin="0,0,0,10">
+                                    <Button DockPanel.Dock="Right" x:Name="BtnRefreshUsb" Content="Tara" Style="{StaticResource ModernButton}" Click="BtnRefreshUsb_Click"/>
+                                    <ComboBox x:Name="CmbUsbDisk" DisplayMemberPath="Display" Margin="0,0,8,0"/>
+                                </DockPanel>
+                                <Button x:Name="BtnWriteUsb" Content="USB'ye Yaz (Tüm Verileri Siler!)" Style="{StaticResource DangerButton}" IsEnabled="False" Click="BtnWriteUsb_Click"/>
+                            </StackPanel>
+                        </Border>
+                    </UniformGrid>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
