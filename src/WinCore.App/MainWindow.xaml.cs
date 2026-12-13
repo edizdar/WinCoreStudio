@@ -62,6 +62,7 @@ public partial class MainWindow : Window
         }
 
         _ = CheckUpdatesSilentlyAsync();
+        _ = PrefetchMyAppsSilentlyAsync();
     }
 
     private void MainWindow_Closed(object? sender, EventArgs e)
@@ -387,6 +388,17 @@ public partial class MainWindow : Window
             TxtConsoleLog.ScrollToEnd();
             TxtStatusBar.Text = entry.Message;
         });
+    }
+
+    private async Task PrefetchMyAppsSilentlyAsync()
+    {
+        try
+        {
+            var repos = await Context.MyApps.FetchCatalogAsync(forceRefresh: false).ConfigureAwait(false);
+            if (repos.Count > 0)
+                StudioLogService.Info("MyApps", $"Prefetched {repos.Count} GitHub apps in background.");
+        }
+        catch { }
     }
 
     private async Task CheckUpdatesSilentlyAsync()

@@ -53,6 +53,16 @@ public partial class AppStoreView : UserControl, IStudioView
             PopulateCategories();
             ApplyFilter();
         }
+
+        if (GridMyApps.ItemsSource is null)
+        {
+            var cached = _main.Context.MyApps.TryGetCached();
+            if (cached is { Count: > 0 })
+                GridMyApps.ItemsSource = cached;
+            else
+                _ = LoadMyAppsIntoGridAsync(forceRefresh: false, showBusy: false);
+        }
+
         return Task.CompletedTask;
     }
 
@@ -132,20 +142,28 @@ public partial class AppStoreView : UserControl, IStudioView
 
     private async void BtnFetchMyApps_Click(object sender, RoutedEventArgs e)
     {
-        _main.SetBusy(true, LocalizationService.T("github.com/edizdar kataloğu yükleniyor...", "Loading github.com/edizdar catalog..."));
+        await LoadMyAppsIntoGridAsync(forceRefresh: true, showBusy: true);
+    }
+
+    private async Task LoadMyAppsIntoGridAsync(bool forceRefresh, bool showBusy)
+    {
+        if (showBusy)
+            _main.SetBusy(true, LocalizationService.T("github.com/edizdar kataloğu yükleniyor...", "Loading github.com/edizdar catalog..."));
         try
         {
-            var repos = await _main.Context.MyApps.FetchCatalogAsync();
+            var repos = await _main.Context.MyApps.FetchCatalogAsync(forceRefresh: forceRefresh);
             GridMyApps.ItemsSource = repos;
             StudioLogService.Success("MyApps", $"Loaded {repos.Count} repositories from github.com/edizdar.");
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.Message, "WinCore Studio", MessageBoxButton.OK, MessageBoxImage.Warning);
+            if (showBusy)
+                MessageBox.Show(ex.Message, "WinCore Studio", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         finally
         {
-            _main.SetBusy(false, LocalizationService.T("Hazır.", "Ready."));
+            if (showBusy)
+                _main.SetBusy(false, LocalizationService.T("Hazır.", "Ready."));
         }
     }
 
