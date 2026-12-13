@@ -4,4 +4,18 @@
     <RootNamespace>WinCore.Shared</RootNamespace>
     <AssemblyName>WinCore.Shared</AssemblyName>
   </PropertyGroup>
+
+  <Target Name="PackEmbeddedDataZip" BeforeTargets="AssignTargetPaths">
+    <PropertyGroup>
+      <_DataZipPath>$(IntermediateOutputPath)wincore-data.zip</_DataZipPath>
+    </PropertyGroup>
+    <ZipDirectory SourceDirectory="$(MSBuildProjectDirectory)\..\..\data"
+                  DestinationFile="$(_DataZipPath)"
+                  Overwrite="true" />
+    <ItemGroup>
+      <EmbeddedResource Include="$(_DataZipPath)">
+        <LogicalName>WinCore.Shared.EmbeddedData.zip</LogicalName>
+      </EmbeddedResource>
+    </ItemGroup>
+  </Target>
 </Project>

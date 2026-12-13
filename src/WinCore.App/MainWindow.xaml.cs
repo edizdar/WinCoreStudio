@@ -20,18 +20,22 @@ public partial class MainWindow : Window
     private readonly Dictionary<string, UserControl> _viewCache = new(StringComparer.OrdinalIgnoreCase);
     private string _activeTag = "dashboard";
     private string _latestReleaseUrl = "https://github.com/edizdar/WinCoreStudio/releases/latest";
+    private bool _sidebarUserToggled;
+    private bool _sidebarVisible = true;
 
     public MainWindow(string[] startupArgs)
     {
         _startupArgs = startupArgs;
         Context = new StudioContext();
         InitializeComponent();
+        FitToWorkArea();
 
         TxtVersionBadge.Text = $"v{UpdateCheckService.GetCurrentVersion()}";
         TglExpertMode.IsChecked = App.Settings.IsExpertMode;
 
         StudioLogService.LogAdded += OnLogAdded;
         LocalizationService.LanguageChanged += OnLanguageChanged;
+        SizeChanged += MainWindow_SizeChanged;
         Loaded += MainWindow_Loaded;
         Closed += MainWindow_Closed;
 
@@ -64,7 +68,60 @@ public partial class MainWindow : Window
     {
         StudioLogService.LogAdded -= OnLogAdded;
         LocalizationService.LanguageChanged -= OnLanguageChanged;
+        SizeChanged -= MainWindow_SizeChanged;
         Context.Dispose();
+    }
+
+    private void FitToWorkArea()
+    {
+        var wa = SystemParameters.WorkArea;
+        if (wa.Width <= 0 || wa.Height <= 0) return;
+
+        if (wa.Width < MinWidth + 16)
+            MinWidth = Math.Max(640, wa.Width - 16);
+        if (wa.Height < MinHeight + 16)
+            MinHeight = Math.Max(460, wa.Height - 16);
+
+        Width = Math.Max(MinWidth, Math.Min(1240, Math.Round(wa.Width * 0.92)));
+        Height = Math.Max(MinHeight, Math.Min(760, Math.Round(wa.Height * 0.90)));
+        Left = wa.Left + Math.Max(0, (wa.Width - Width) / 2);
+        Top = wa.Top + Math.Max(0, (wa.Height - Height) / 2);
+    }
+
+    private void MainWindow_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        TxtHeaderSub.Visibility = ActualWidth < 980 ? Visibility.Collapsed : Visibility.Visible;
+
+        if (_sidebarUserToggled) return;
+
+        if (ActualWidth < 900)
+        {
+            _sidebarVisible = false;
+            SidebarColumn.Width = new GridLength(0);
+            SidebarPanel.Visibility = Visibility.Collapsed;
+        }
+        else
+        {
+            _sidebarVisible = true;
+            SidebarPanel.Visibility = Visibility.Visible;
+            SidebarColumn.Width = new GridLength(ActualWidth < 1100 ? 194 : 220);
+        }
+    }
+
+    private void BtnToggleSidebar_Click(object sender, RoutedEventArgs e)
+    {
+        _sidebarUserToggled = true;
+        _sidebarVisible = !_sidebarVisible;
+        if (_sidebarVisible)
+        {
+            SidebarPanel.Visibility = Visibility.Visible;
+            SidebarColumn.Width = new GridLength(ActualWidth < 1100 ? 194 : 220);
+        }
+        else
+        {
+            SidebarColumn.Width = new GridLength(0);
+            SidebarPanel.Visibility = Visibility.Collapsed;
+        }
     }
 
     public void NavigateTo(string tag)
