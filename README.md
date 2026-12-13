@@ -23,24 +23,25 @@
 
 ---
 
-[Türkçe](#-türkçe) | [English](#-english)
+[Türkçe](#turkish) | [English](#english)
 
 ## Ekran Görüntüleri / Screenshots
 
-| Genel Bakış (Koyu Tema - TR) | Dashboard (Light Theme - EN) |
+| Genel Bakış (Koyu Tema - TR) / Dashboard (Dark - TR) | Dashboard (Light Theme - EN) |
 |---|---|
 | ![Dashboard Dark TR](docs/screenshots/01-dashboard-dark-tr.png) | ![Dashboard Light EN](docs/screenshots/07-dashboard-light-en.png) |
 
-| Performans & İnce Ayar (Wintoys + WinUtil) | Program Kaldırıcı (CleanSweep Motoru) |
+| Performans & İnce Ayar / Performance & Tweaks (Wintoys + WinUtil) | Program Kaldırıcı / Uninstaller (CleanSweep Engine) |
 |---|---|
 | ![Optimize Dark TR](docs/screenshots/02-optimize-dark-tr.png) | ![Uninstaller Dark TR](docs/screenshots/03-uninstaller-dark-tr.png) |
 
-| Özellik Stüdyosu (Albacore.ViVe) | Canlı Ağ Trafiği & İmza (NetScope Native) |
+| Özellik Stüdyosu / Feature Studio (Albacore.ViVe) | Canlı Ağ Trafiği & İmza / Live Network & Signatures (NetScope Native) |
 |---|---|
 | ![Features Dark TR](docs/screenshots/04-features-dark-tr.png) | ![Network Dark TR](docs/screenshots/05-network-dark-tr.png) |
 
 ---
 
+<a id="turkish"></a>
 ## 🇹🇷 Türkçe
 
 ### WinCore Studio Nedir?
@@ -83,16 +84,46 @@ wincore opt tweaks
 
 ---
 
+<a id="english"></a>
 ## 🇬🇧 English
 
 ### What is WinCore Studio?
-**WinCore Studio** unifies four complementary Windows projects (**WinUtil-TR**, **CleanSweep**, **WinFeatureLab**, and **NetScope**) along with **Wintoys**-style system utilities into a single **100% native .NET 10 WPF** desktop application and unified `wincore.exe` CLI.
+**WinCore Studio** is a comprehensive Windows management center that unifies four complementary Windows projects (**WinUtil-TR**, **CleanSweep**, **WinFeatureLab**, and **NetScope**) together with **Wintoys**-style system and maintenance utilities into a single **100% native .NET 10 WPF** desktop application and unified `wincore.exe` CLI.
 
-### Key Modules
-- **Optimization & Hardware (`WinUtil-TR` + `Wintoys`):** Live OS/CPU/RAM/GPU/Battery Health/S.M.A.R.T. telemetry, 12 Gaming & Performance boost switches, Power Plan selector, instant RAM trim, GPU driver reset, 69 tweaks & presets, 240+ WinGet/Chocolatey app installer, live `github.com/edizdar` My Apps catalog, interactive Windows Services Manager, 42+ Windows tools, Update Profiles, and Custom Windows 11 ISO/USB Creator.
-- **Deep Uninstaller & Cleaner (`CleanSweep`):** Win32/MSIX/Scoop/Chocolatey uninstaller with real icons, batch & forced uninstall, Hunter Mode, 34 built-in AppX manager, browser extensions, 9-category junk/cache/shader cleaner, 7-category registry cleaner, DoD file shredder, driverless install tracer, and atomic ZIP+`.reg` Quarantine rollback.
-- **Windows 11 Feature Studio (`WinFeatureLab` / `Albacore.ViVe`):** Standalone native `Albacore.ViVe` engine with a 17,000-entry dictionary, 22 curated features, LKG status/repair, and JSON backup/restore.
-- **Live Network & LAN Analyzer (`NetScope` Native C#):** Zero-Python real-time bandwidth monitor (60s chart), `WinVerifyTrust` + Catalog digital signature verification, GeoIP enrichment, one-click TCP socket termination (`SetTcpEntry`), instant COM (`HNetCfg.FwPolicy2`) Firewall rules, async Ping+`SendARP` LAN/port scanner with 1-click HTTP/SMB/RDP/SSH connectors, and 1-click DNS/DoH switcher.
+### Merged Modules & Features
+1. **System, Performance & Optimization (`WinUtil-TR` + `Wintoys`):**
+   - **Hardware & Health:** Live OS, CPU, RAM, smart discrete GPU selection, Battery Health % + HTML Report, BIOS/TPM/Secure Boot/License status, and physical disk **S.M.A.R.T.** health.
+   - **Performance & Gaming Boost:** HAGS, VBS/HVCI, Fast Startup, Game Mode, Windowed Game Optimization, MPO, Animations, Transparency, Hibernation (`hiberfil.sys`), SysMain, Search Indexing, Background Apps, Live Power Plan Selector, **Instant RAM Trim**, and **GPU Driver Restart**.
+   - **69 Tweaks & Profiles:** Standard / Minimal / Advanced presets, live `✓ Applied` badges, JSON Import/Export, O&O ShutUp10++, and 35+ live system preferences.
+   - **App Store (240+):** WinGet / Chocolatey batch install/update/uninstall, `#FOSS` filter, and live `github.com/edizdar` **My Apps** catalog.
+   - **Config, Services & 42+ Tools:** DISM component removal, Windows Update profiles, **Wintoys-style Services Manager**, 6 system repairs, **God Mode**, and 42+ built-in Windows tools.
+   - **Custom Win11 ISO / USB Creator:** Build a bloat-free, TPM/Microsoft-account-bypassed custom Windows 11 ISO or GPT/FAT32 bootable USB drive.
+2. **Deep Uninstaller & Cleaner (`CleanSweep` Engine):**
+   - **Uninstaller:** Lists Win32/MSI, Microsoft Store (MSIX), Scoop, and Chocolatey apps with real icons; single/batch uninstall, **Force Uninstall**, **Hunter Mode**, 34 built-in AppX manager, and browser extensions.
+   - **Atomic Quarantine (Undo):** Backs up deleted files, folders, and registry keys as ZIP + typed `.reg` files; one-click restore and System Restore Point creation.
+   - **Deep Cleaner & Expert Tools:** 9-category junk/cache/shader cleaner, 7-category registry cleaner, `DriverStore`/WinSxS/SSD TRIM maintenance, DoD 1/3/7-pass File Shredder, driverless Install Tracer, and Community Rules (`data/rules/*.json`).
+3. **Windows 11 Feature Studio (`WinFeatureLab` / `Albacore.ViVe`):**
+   - Built-in `Albacore.ViVe` engine requiring no external binaries, plus a **17,000+ feature dictionary**.
+   - 22 curated hidden features (*What does it do?*, *Where does it appear?*), Runtime/Boot/LKG state, JSON backup/restore, and WNF usage subscriptions.
+4. **Live Network Traffic, Firewall & LAN (`NetScope` Native C# Engine):**
+   - Zero-Python 100% native C# live bandwidth chart (60s), **WinVerifyTrust + Windows Catalog (.cat)** digital signature verification, **GeoIP** enrichment, and one-click **TCP Connection Termination** (`SetTcpEntry`).
+   - **COM (`HNetCfg.FwPolicy2`) Firewall:** Instant app/IP blocking and rule toggling.
+   - **Local Network (LAN) & Port Scanner:** Parallel Ping + `SendARP`, 268+ MAC OUI vendor database, HTTP/TCP banner grabbing, and one-click **HTTP/SMB/RDP/SSH** connectors; built-in Ping, DNS Lookup, Traceroute, and 8-provider **DNS/DoH** switcher.
+
+### Step-by-Step Usage
+1. Download the portable package from **Releases** or build from source.
+2. Run `WinCoreStudio.exe` (launches in standard mode; prompts for Administrator elevation with one click when performing system-modifying actions).
+3. Switch between **Dashboard**, **Optimize & Tweaks**, **Uninstaller**, **Feature Studio**, and **Network Traffic** from the left sidebar; toggle **TR / EN**, **Dark / Light Theme**, and **Easy / Expert Mode** anytime from the top bar.
+
+### CLI Usage (`wincore.exe`)
+```powershell
+wincore --version
+wincore list --source win32 --json
+wincore features lkg
+wincore net interfaces
+wincore opt hardware
+wincore opt tweaks
+```
 
 ### Build & Test from Source
 Requirements: **Windows 10/11 (x64)** and **.NET 10 SDK**.
@@ -102,5 +133,5 @@ dotnet test WinCoreStudio.sln -c Release --no-build
 dotnet publish src\WinCore.App\WinCore.App.csproj -c Release -r win-x64 -p:SelfContained=false -p:PublishSingleFile=true -o publish
 ```
 
-## Lisans / License
+### License
 MIT License — Copyright © 2026 **Erol Dizdar** ([https://www.eroldizdar.tr](https://www.eroldizdar.tr)). See [LICENSE](LICENSE).
