@@ -241,7 +241,7 @@ public partial class OptimizeView : UserControl, IStudioView
         var progress = new Progress<string>(line => StudioLogService.Info("Tweaks", line));
         var (ok, fail) = await _main.Context.Tweaks.ApplyTweaksAsync(selected, progress);
         _main.SetBusy(false, LocalizationService.Format("{0} uygulandı, {1} hata.", "{0} applied, {1} failed.", ok, fail));
-        _main.ShowRebootBanner();
+        if (ok > 0) _main.ShowRebootBanner();
     }
 
     private async void BtnUndoTweaks_Click(object sender, RoutedEventArgs e)
@@ -254,7 +254,7 @@ public partial class OptimizeView : UserControl, IStudioView
         var progress = new Progress<string>(line => StudioLogService.Info("Tweaks", line));
         var (ok, fail) = await _main.Context.Tweaks.UndoTweaksAsync(selected, progress);
         _main.SetBusy(false, LocalizationService.Format("{0} geri alındı, {1} hata.", "{0} reverted, {1} failed.", ok, fail));
-        _main.ShowRebootBanner();
+        if (ok > 0) _main.ShowRebootBanner();
     }
 
     private void BtnExportTweaks_Click(object sender, RoutedEventArgs e)

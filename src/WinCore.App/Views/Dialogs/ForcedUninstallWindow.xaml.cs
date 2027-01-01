@@ -42,13 +42,27 @@ public partial class ForcedUninstallWindow : Window
         if (string.IsNullOrWhiteSpace(TxtAppName.Text)) return;
         BtnScanForce.IsEnabled = false;
 
-        var target = _seedApp ?? new InstalledApp
-        {
-            Id = Guid.NewGuid().ToString("N"),
-            Name = TxtAppName.Text.Trim(),
-            InstallLocation = TxtFolder.Text.Trim(),
-            Source = AppSource.Win32
-        };
+        var target = _seedApp != null
+            ? new InstalledApp
+            {
+                Id = _seedApp.Id,
+                Name = TxtAppName.Text.Trim(),
+                InstallLocation = TxtFolder.Text.Trim(),
+                Publisher = _seedApp.Publisher,
+                Version = _seedApp.Version,
+                UninstallString = _seedApp.UninstallString,
+                QuietUninstallString = _seedApp.QuietUninstallString,
+                Source = _seedApp.Source,
+                PackageFamilyName = _seedApp.PackageFamilyName,
+                RegistryKeyPath = _seedApp.RegistryKeyPath
+            }
+            : new InstalledApp
+            {
+                Id = Guid.NewGuid().ToString("N"),
+                Name = TxtAppName.Text.Trim(),
+                InstallLocation = TxtFolder.Text.Trim(),
+                Source = AppSource.Win32
+            };
 
         var depth = RbSafe.IsChecked == true ? ScanDepth.Safe
             : RbAdv.IsChecked == true ? ScanDepth.Advanced

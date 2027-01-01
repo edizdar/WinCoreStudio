@@ -1,14 +1,30 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using WinCore.Cleaner.Models;
 using WinCore.Cleaner.Native;
 using WinCore.Cleaner.Quarantine;
 using WinCore.Cleaner.Safety;
+using WinCore.Shared;
 using Microsoft.Win32;
 
 namespace WinCore.Cleaner.Uninstall;
 
 public sealed class CleanupExecutor
 {
+    private const uint WmSettingChange = 0x001A;
+    private const uint SmtoAbortIfHung = 0x0002;
+    private static readonly IntPtr HwndBroadcast = new(0xffff);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern IntPtr SendMessageTimeoutW(
+        IntPtr hWnd,
+        uint msg,
+        UIntPtr wParam,
+        string lParam,
+        uint fuFlags,
+        uint uTimeout,
+        out UIntPtr lpdwResult);
+
     private readonly QuarantineManager _quarantineManager;
 
     public CleanupExecutor(QuarantineManager? quarantineManager = null)
@@ -29,20 +45,27 @@ public sealed class CleanupExecutor
 
         foreach (var blocked in blockedItems)
         {
-            result.Errors.Add($"SafetyGuard tarafından engellendi: {blocked.DisplayPath}");
+            result.Errors.Add(LocalizationService.Format(
+                "SafetyGuard tarafından engellendi: {0}",
+                "Blocked by SafetyGuard: {0}",
+                blocked.DisplayPath));
             result.Outcomes.Add(new ItemExecutionOutcome
             {
                 Target = blocked.DisplayPath,
                 Category = blocked.Category,
                 Succeeded = false,
-                Message = "Korunan sistem yolu olduğu için engellendi."
+                Message = LocalizationService.T(
+                    "Korunan sistem yolu olduğu için engellendi.",
+                    "Blocked because it is a protected system path.")
             });
         }
 
         if (safeItems.Count == 0)
         {
             result.Success = blockedItems.Count == 0;
-            result.Summary = "Temizlenecek geçerli öğe seçilmedi.";
+            result.Summary = LocalizationService.T(
+                "Temizlenecek geçerli öğe seçilmedi.",
+                "No valid items selected for cleanup.");
             return result;
         }
 
@@ -55,11 +78,16 @@ public sealed class CleanupExecutor
                     Target = item.DisplayPath,
                     Category = item.Category,
                     Succeeded = true,
-                    Message = "[Önizleme / Dry-Run] Silinmeye hazır."
+                    Message = LocalizationService.T(
+                        "[Önizleme / Dry-Run] Silinmeye hazır.",
+                        "[Preview / Dry-Run] Ready to delete.")
                 });
             }
             result.Success = true;
-            result.Summary = $"[Dry-Run] {safeItems.Count} öğe temizlenmek üzere doğrulandı; sistemde değişiklik yapılmadı.";
+            result.Summary = LocalizationService.Format(
+                "[Dry-Run] {0} öğe temizlenmek üzere doğrulandı; sistemde değişiklik yapılmadı.",
+                "[Dry-Run] {0} items verified for cleanup; no system changes were made.",
+                safeItems.Count);
             return result;
         }
 
@@ -73,7 +101,10 @@ public sealed class CleanupExecutor
             catch (Exception ex)
             {
                 result.Success = false;
-                result.Summary = $"Karantina yedeği alınamadığı için silme işlemi güvenlik amacıyla durduruldu: {ex.Message}";
+                result.Summary = LocalizationService.Format(
+                    "Karantina yedeği alınamadığı için silme işlemi güvenlik amacıyla durduruldu: {0}",
+                    "Cleanup aborted for safety because quarantine backup failed: {0}",
+                    ex.Message);
                 result.Errors.Add(ex.Message);
                 return result;
             }
@@ -104,9 +135,18 @@ public sealed class CleanupExecutor
         int succeededCount = result.Outcomes.Count(o => o.Succeeded);
         int rebootCount = result.Outcomes.Count(o => o.ScheduledForReboot);
         result.Success = result.Errors.Count == 0;
-        result.Summary = $"Temizlik tamamlandı: {succeededCount} öğe silindi" +
-                         (rebootCount > 0 ? $", {rebootCount} öğe yeniden başlatmada silinmek üzere işaretlendi" : string.Empty) +
-                         (result.Errors.Count > 0 ? $", {result.Errors.Count} hata" : string.Empty) + ".";
+        if (LocalizationService.IsTurkish)
+        {
+            result.Summary = $"Temizlik tamamlandı: {succeededCount} öğe silindi" +
+                             (rebootCount > 0 ? $", {rebootCount} öğe yeniden başlatmada silinmek üzere işaretlendi" : string.Empty) +
+                             (result.Errors.Count > 0 ? $", {result.Errors.Count} hata" : string.Empty) + ".";
+        }
+        else
+        {
+            result.Summary = $"Cleanup completed: {succeededCount} items removed" +
+                             (rebootCount > 0 ? $", {rebootCount} scheduled for deletion on reboot" : string.Empty) +
+                             (result.Errors.Count > 0 ? $", {result.Errors.Count} errors" : string.Empty) + ".";
+        }
         return result;
     }
 
@@ -114,7 +154,8 @@ public sealed class CleanupExecutor
     {
         foreach (var svc in items.Where(i => i.Category == LeftoverCategory.Service))
         {
-            try { RunExternalTool("sc.exe", $"stop \"{svc.Path}\""); } catch { }
+            try { RunExternalTool("sc.exe", ["stop", svc.Path]); }
+            catch (Exception ex) { StudioLogService.Warn("CleanupExecutor", $"Failed to stop service {svc.Path}: {ex.Message}"); }
         }
     }
 
@@ -147,16 +188,25 @@ public sealed class CleanupExecutor
 
                         string? exePath = proc.MainModule?.FileName;
                         if (!string.IsNullOrEmpty(exePath) &&
-                            exePath.StartsWith(normLoc, StringComparison.OrdinalIgnoreCase))
+                            SafetyGuard.ContainsPathBoundary(exePath, normLoc))
                         {
                             pidsToKill.Add(proc.Id);
                         }
                     }
-                    catch { }
-                    finally { proc.Dispose(); }
+                    catch (Exception ex)
+                    {
+                        StudioLogService.Warn("CleanupExecutor", $"Process inspection skipped (PID {proc.Id}): {ex.Message}");
+                    }
+                    finally
+                    {
+                        proc.Dispose();
+                    }
                 }
             }
-            catch { }
+            catch (Exception ex)
+            {
+                StudioLogService.Warn("CleanupExecutor", $"Process enumeration failed: {ex.Message}");
+            }
         }
 
         bool killedAny = false;
@@ -171,7 +221,10 @@ public sealed class CleanupExecutor
                     killedAny = true;
                 }
             }
-            catch { }
+            catch (Exception ex)
+            {
+                StudioLogService.Warn("CleanupExecutor", $"Failed to terminate PID {pid}: {ex.Message}");
+            }
         }
 
         if (killedAny)
@@ -197,7 +250,7 @@ public sealed class CleanupExecutor
                         Target = item.DisplayPath,
                         Category = item.Category,
                         Succeeded = true,
-                        Message = "Kayıt defteri anahtarı silindi."
+                        Message = LocalizationService.T("Kayıt defteri anahtarı silindi.", "Registry key deleted.")
                     };
 
                 case LeftoverCategory.RegistryValue:
@@ -208,28 +261,34 @@ public sealed class CleanupExecutor
                         Target = item.DisplayPath,
                         Category = item.Category,
                         Succeeded = true,
-                        Message = "Kayıt defteri/Güvenlik duvarı değeri silindi."
+                        Message = LocalizationService.T(
+                            "Kayıt defteri/Güvenlik duvarı değeri silindi.",
+                            "Registry/Firewall value deleted.")
                     };
 
                 case LeftoverCategory.Service:
-                    RunExternalTool("sc.exe", $"stop \"{item.Path}\"");
-                    int scCode = RunExternalTool("sc.exe", $"delete \"{item.Path}\"");
+                    RunExternalTool("sc.exe", ["stop", item.Path]);
+                    int scCode = RunExternalTool("sc.exe", ["delete", item.Path]);
                     return new ItemExecutionOutcome
                     {
                         Target = item.Path,
                         Category = item.Category,
                         Succeeded = scCode == 0,
-                        Message = scCode == 0 ? "Windows servisi kaldırıldı." : $"sc delete çıkış kodu: {scCode}"
+                        Message = scCode == 0
+                            ? LocalizationService.T("Windows servisi kaldırıldı.", "Windows service removed.")
+                            : LocalizationService.Format("sc delete çıkış kodu: {0}", "sc delete exit code: {0}", scCode)
                     };
 
                 case LeftoverCategory.ScheduledTask:
-                    int taskCode = RunExternalTool("schtasks.exe", $"/Delete /TN \"{item.Path}\" /F");
+                    int taskCode = RunExternalTool("schtasks.exe", ["/Delete", "/TN", item.Path, "/F"]);
                     return new ItemExecutionOutcome
                     {
                         Target = item.Path,
                         Category = item.Category,
                         Succeeded = taskCode == 0,
-                        Message = taskCode == 0 ? "Zamanlanmış görev silindi." : $"schtasks çıkış kodu: {taskCode}"
+                        Message = taskCode == 0
+                            ? LocalizationService.T("Zamanlanmış görev silindi.", "Scheduled task deleted.")
+                            : LocalizationService.Format("schtasks çıkış kodu: {0}", "schtasks exit code: {0}", taskCode)
                     };
 
                 case LeftoverCategory.EnvironmentPath:
@@ -239,7 +298,9 @@ public sealed class CleanupExecutor
                         Target = item.Path,
                         Category = item.Category,
                         Succeeded = true,
-                        Message = "PATH ortam değişkeninden kaldırıldı."
+                        Message = LocalizationService.T(
+                            "PATH ortam değişkeninden kaldırıldı.",
+                            "Removed from PATH environment variable.")
                     };
 
                 default:
@@ -248,7 +309,7 @@ public sealed class CleanupExecutor
                         Target = item.DisplayPath,
                         Category = item.Category,
                         Succeeded = false,
-                        Message = "Desteklenmeyen kategori."
+                        Message = LocalizationService.T("Desteklenmeyen kategori.", "Unsupported category.")
                     };
             }
         }
@@ -273,7 +334,7 @@ public sealed class CleanupExecutor
                 Target = path,
                 Category = LeftoverCategory.File,
                 Succeeded = true,
-                Message = "Dosya zaten mevcut değil."
+                Message = LocalizationService.T("Dosya zaten mevcut değil.", "File no longer exists.")
             };
         }
 
@@ -286,7 +347,7 @@ public sealed class CleanupExecutor
                 Target = path,
                 Category = LeftoverCategory.File,
                 Succeeded = true,
-                Message = "Dosya silindi."
+                Message = LocalizationService.T("Dosya silindi.", "File deleted.")
             };
         }
         catch (Exception ex) when (scheduleReboot && (ex is IOException || ex is UnauthorizedAccessException))
@@ -299,8 +360,10 @@ public sealed class CleanupExecutor
                 Succeeded = false,
                 ScheduledForReboot = scheduled,
                 Message = scheduled
-                    ? "Dosya kilitli; yeniden başlatmada silinmek üzere işaretlendi."
-                    : $"Dosya silinemedi: {ex.Message}"
+                    ? LocalizationService.T(
+                        "Dosya kilitli; yeniden başlatmada silinmek üzere işaretlendi.",
+                        "File is locked; scheduled for deletion on reboot.")
+                    : LocalizationService.Format("Dosya silinemedi: {0}", "Failed to delete file: {0}", ex.Message)
             };
         }
     }
@@ -314,7 +377,7 @@ public sealed class CleanupExecutor
                 Target = path,
                 Category = LeftoverCategory.Directory,
                 Succeeded = true,
-                Message = "Klasör zaten mevcut değil."
+                Message = LocalizationService.T("Klasör zaten mevcut değil.", "Folder no longer exists.")
             };
         }
 
@@ -327,7 +390,7 @@ public sealed class CleanupExecutor
                 Target = path,
                 Category = LeftoverCategory.Directory,
                 Succeeded = true,
-                Message = "Klasör tamamen silindi."
+                Message = LocalizationService.T("Klasör tamamen silindi.", "Folder completely deleted.")
             };
         }
         catch (Exception ex) when (scheduleReboot && (ex is IOException || ex is UnauthorizedAccessException))
@@ -335,18 +398,31 @@ public sealed class CleanupExecutor
             bool anyScheduled = false;
             try
             {
-                foreach (string f in Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories))
+                var enumOpts = new EnumerationOptions
+                {
+                    RecurseSubdirectories = true,
+                    AttributesToSkip = FileAttributes.ReparsePoint,
+                    IgnoreInaccessible = true
+                };
+                foreach (string f in Directory.EnumerateFiles(path, "*", enumOpts))
                 {
                     try
                     {
                         File.SetAttributes(f, FileAttributes.Normal);
                         File.Delete(f);
                     }
-                    catch { anyScheduled |= NativeFileOps.ScheduleDeleteOnReboot(f); }
+                    catch (Exception fex)
+                    {
+                        StudioLogService.Warn("CleanupExecutor", $"Locked file scheduled for reboot ({f}): {fex.Message}");
+                        anyScheduled |= NativeFileOps.ScheduleDeleteOnReboot(f);
+                    }
                 }
                 anyScheduled |= NativeFileOps.ScheduleDeleteOnReboot(path);
             }
-            catch { }
+            catch (Exception dex)
+            {
+                StudioLogService.Warn("CleanupExecutor", $"Failed enumerating locked directory ({path}): {dex.Message}");
+            }
 
             return new ItemExecutionOutcome
             {
@@ -355,8 +431,10 @@ public sealed class CleanupExecutor
                 Succeeded = false,
                 ScheduledForReboot = anyScheduled,
                 Message = anyScheduled
-                    ? "Klasörde kilitli dosyalar var; yeniden başlatmada silinmek üzere işaretlendi."
-                    : $"Klasör silinemedi: {ex.Message}"
+                    ? LocalizationService.T(
+                        "Klasörde kilitli dosyalar var; yeniden başlatmada silinmek üzere işaretlendi.",
+                        "Folder contains locked files; scheduled for deletion on reboot.")
+                    : LocalizationService.Format("Klasör silinemedi: {0}", "Failed to delete folder: {0}", ex.Message)
             };
         }
     }
@@ -365,23 +443,37 @@ public sealed class CleanupExecutor
     {
         try
         {
-            foreach (string file in Directory.EnumerateFiles(dirPath, "*", SearchOption.AllDirectories))
+            var enumOpts = new EnumerationOptions
             {
-                try { File.SetAttributes(file, FileAttributes.Normal); } catch { }
+                RecurseSubdirectories = true,
+                AttributesToSkip = FileAttributes.ReparsePoint,
+                IgnoreInaccessible = true
+            };
+            foreach (string file in Directory.EnumerateFiles(dirPath, "*", enumOpts))
+            {
+                try { File.SetAttributes(file, FileAttributes.Normal); }
+                catch (Exception ex) { StudioLogService.Warn("CleanupExecutor", $"SetAttributes failed ({file}): {ex.Message}"); }
             }
-            foreach (string dir in Directory.EnumerateDirectories(dirPath, "*", SearchOption.AllDirectories))
+            foreach (string dir in Directory.EnumerateDirectories(dirPath, "*", enumOpts))
             {
-                try { File.SetAttributes(dir, FileAttributes.Normal); } catch { }
+                try { File.SetAttributes(dir, FileAttributes.Normal); }
+                catch (Exception ex) { StudioLogService.Warn("CleanupExecutor", $"SetAttributes failed ({dir}): {ex.Message}"); }
             }
             File.SetAttributes(dirPath, FileAttributes.Normal);
         }
-        catch { }
+        catch (Exception ex)
+        {
+            StudioLogService.Warn("CleanupExecutor", $"ClearStubbornAttributes failed ({dirPath}): {ex.Message}");
+        }
     }
 
     private static void DeleteRegistryKey(string fullPath)
     {
         if (!RegistryExportHelper.TryParseRegistryPath(fullPath, out var hive, out string subKeyPath, out _))
-            throw new InvalidOperationException($"Geçersiz kayıt defteri yolu: {fullPath}");
+            throw new InvalidOperationException(LocalizationService.Format(
+                "Geçersiz kayıt defteri yolu: {0}",
+                "Invalid registry path: {0}",
+                fullPath));
 
         using var base64 = RegistryKey.OpenBaseKey(hive, RegistryView.Registry64);
         base64.DeleteSubKeyTree(subKeyPath, throwOnMissingSubKey: false);
@@ -393,7 +485,10 @@ public sealed class CleanupExecutor
     private static void DeleteRegistryValue(string fullPath, string valueName)
     {
         if (!RegistryExportHelper.TryParseRegistryPath(fullPath, out var hive, out string subKeyPath, out _))
-            throw new InvalidOperationException($"Geçersiz kayıt defteri yolu: {fullPath}");
+            throw new InvalidOperationException(LocalizationService.Format(
+                "Geçersiz kayıt defteri yolu: {0}",
+                "Invalid registry path: {0}",
+                fullPath));
 
         foreach (var view in new[] { RegistryView.Registry64, RegistryView.Registry32 })
         {
@@ -403,33 +498,86 @@ public sealed class CleanupExecutor
         }
     }
 
-    private static void RemoveFromPath(string targetSegment, string scopeHint)
+    public static string RemovePathSegment(string currentRawPath, string targetSegment)
     {
-        var target = scopeHint.StartsWith("HKLM", StringComparison.OrdinalIgnoreCase)
-            ? EnvironmentVariableTarget.Machine
-            : EnvironmentVariableTarget.User;
+        if (string.IsNullOrWhiteSpace(currentRawPath) || string.IsNullOrWhiteSpace(targetSegment))
+            return currentRawPath ?? string.Empty;
 
-        string? current = Environment.GetEnvironmentVariable("PATH", target);
-        if (string.IsNullOrWhiteSpace(current)) return;
-
-        var kept = current
+        string normTarget = SafetyGuard.NormalizeFilePath(targetSegment);
+        var kept = currentRawPath
             .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Where(s => !SafetyGuard.NormalizeFilePath(s).Equals(SafetyGuard.NormalizeFilePath(targetSegment), StringComparison.OrdinalIgnoreCase))
+            .Where(s => !SafetyGuard.NormalizeFilePath(s).Equals(normTarget, StringComparison.OrdinalIgnoreCase))
             .ToArray();
 
-        Environment.SetEnvironmentVariable("PATH", string.Join(";", kept), target);
+        return string.Join(";", kept);
     }
 
-    private static int RunExternalTool(string fileName, string args)
+    private static void RemoveFromPath(string targetSegment, string scopeHint)
     {
-        using var proc = Process.Start(new ProcessStartInfo
+        bool isMachine = scopeHint.StartsWith("HKLM", StringComparison.OrdinalIgnoreCase);
+        var hive = isMachine ? RegistryHive.LocalMachine : RegistryHive.CurrentUser;
+        string subKeyPath = isMachine
+            ? @"SYSTEM\CurrentControlSet\Control\Session Manager\Environment"
+            : @"Environment";
+
+        using var baseKey = RegistryKey.OpenBaseKey(hive, RegistryView.Registry64);
+        using var envKey = baseKey.OpenSubKey(subKeyPath, writable: true);
+        if (envKey == null) return;
+
+        object? rawObj = envKey.GetValue("Path", null, RegistryValueOptions.DoNotExpandEnvironmentNames);
+        if (rawObj is not string rawPath || string.IsNullOrWhiteSpace(rawPath))
+            return;
+
+        RegistryValueKind kind = envKey.GetValueKind("Path");
+        if (kind != RegistryValueKind.ExpandString && kind != RegistryValueKind.String)
+            kind = RegistryValueKind.ExpandString;
+
+        string updated = RemovePathSegment(rawPath, targetSegment);
+        if (string.Equals(updated, rawPath, StringComparison.Ordinal))
+            return;
+
+        envKey.SetValue("Path", updated, kind);
+        BroadcastEnvironmentChange();
+    }
+
+    public static void BroadcastEnvironmentChange()
+    {
+        try
+        {
+            SendMessageTimeoutW(
+                HwndBroadcast,
+                WmSettingChange,
+                UIntPtr.Zero,
+                "Environment",
+                SmtoAbortIfHung,
+                2000,
+                out _);
+        }
+        catch (Exception ex)
+        {
+            StudioLogService.Warn("CleanupExecutor", $"WM_SETTINGCHANGE broadcast failed: {ex.Message}");
+        }
+    }
+
+    private static int RunExternalTool(string fileName, IReadOnlyList<string> args)
+    {
+        var psi = new ProcessStartInfo
         {
             FileName = fileName,
-            Arguments = args,
             UseShellExecute = false,
             CreateNoWindow = true
-        });
-        proc?.WaitForExit(10_000);
-        return proc?.ExitCode ?? -1;
+        };
+        foreach (string arg in args)
+            psi.ArgumentList.Add(arg);
+
+        using var proc = Process.Start(psi);
+        if (proc == null) return -1;
+        if (!proc.WaitForExit(10_000))
+        {
+            try { proc.Kill(entireProcessTree: true); }
+            catch (Exception ex) { StudioLogService.Warn("CleanupExecutor", $"Kill on timeout failed ({fileName}): {ex.Message}"); }
+            return -1;
+        }
+        return proc.ExitCode;
     }
 }

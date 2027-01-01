@@ -56,17 +56,32 @@ public partial class App : Application
         return true;
     }
 
+    private static bool _handlingException;
+
     private static void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
-        StudioLogService.Error("App", $"Unhandled UI exception: {e.Exception}");
-        if (!IsHeadlessMode)
+        if (_handlingException)
         {
-            MessageBox.Show(
-                e.Exception.Message,
-                LocalizationService.T("WinCore Studio — Beklenmeyen Hata", "WinCore Studio — Unexpected Error"),
-                MessageBoxButton.OK,
-                MessageBoxImage.Error);
+            e.Handled = true;
+            return;
         }
-        e.Handled = true;
+        _handlingException = true;
+        try
+        {
+            StudioLogService.Error("App", $"Unhandled UI exception: {e.Exception}");
+            if (!IsHeadlessMode)
+            {
+                MessageBox.Show(
+                    e.Exception.Message,
+                    LocalizationService.T("WinCore Studio — Beklenmeyen Hata", "WinCore Studio — Unexpected Error"),
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
+            e.Handled = true;
+        }
+        finally
+        {
+            _handlingException = false;
+        }
     }
 }

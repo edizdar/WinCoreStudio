@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Xml.Linq;
 using WinCore.Cleaner.Models;
+using WinCore.Shared;
 
 namespace WinCore.Cleaner.Discovery;
 
@@ -54,9 +55,20 @@ public sealed class AppxProvider : IAppDiscoveryProvider
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             cts.CancelAfter(TimeSpan.FromSeconds(15));
 
-            string json = await proc.StandardOutput.ReadToEndAsync(cts.Token);
-            await proc.WaitForExitAsync(cts.Token);
+            var stdoutTask = proc.StandardOutput.ReadToEndAsync(cts.Token);
+            var stderrTask = proc.StandardError.ReadToEndAsync(cts.Token);
+            try
+            {
+                await Task.WhenAll(stdoutTask, stderrTask, proc.WaitForExitAsync(cts.Token));
+            }
+            catch (OperationCanceledException)
+            {
+                try { proc.Kill(entireProcessTree: true); }
+                catch (Exception kex) { StudioLogService.Warn("AppxProvider", $"Kill on timeout failed: {kex.Message}"); }
+                throw;
+            }
 
+            string json = stdoutTask.Result;
             if (string.IsNullOrWhiteSpace(json)) return list;
             json = json.Trim();
             if (json.StartsWith('{')) json = $"[{json}]";
@@ -99,9 +111,9 @@ public sealed class AppxProvider : IAppDiscoveryProvider
                 });
             }
         }
-        catch
+        catch (Exception ex)
         {
-            // Gracefully return empty if PowerShell/Appx query fails or times out
+            StudioLogService.Warn("AppxProvider", $"Appx discovery failed: {ex.Message}");
         }
 
         return list;

@@ -169,7 +169,7 @@
                                     <DataGrid.Columns>
                                         <DataGridTextColumn Header="İz Adı" Binding="{Binding TraceName}" Width="1.2*"/>
                                         <DataGridTextColumn Header="Tarih" Binding="{Binding StartedAt}" Width="160"/>
-                                        <DataGridTextColumn Header="Dosya/Klasör" Binding="{Binding AddedDirectories.Count}" Width="100"/>
+                                        <DataGridTextColumn Header="Dosya/Klasör" Binding="{Binding TotalChanges}" Width="100"/>
                                         <DataGridTemplateColumn Header="İşlem" Width="110">
                                             <DataGridTemplateColumn.CellTemplate>
                                                 <DataTemplate>

@@ -19,7 +19,7 @@ public partial class MainWindow : Window
     private readonly string[] _startupArgs;
     private readonly Dictionary<string, UserControl> _viewCache = new(StringComparer.OrdinalIgnoreCase);
     private string _activeTag = "dashboard";
-    private string _latestReleaseUrl = "https://github.com/edizdar/WinCoreStudio/releases/latest";
+    private UpdateCheckResult? _latestUpdate;
     private bool _sidebarUserToggled;
     private bool _sidebarVisible = true;
 
@@ -105,7 +105,7 @@ public partial class MainWindow : Window
         {
             _sidebarVisible = true;
             SidebarPanel.Visibility = Visibility.Visible;
-            SidebarColumn.Width = new GridLength(ActualWidth < 1100 ? 194 : 220);
+            SidebarColumn.Width = new GridLength(ActualWidth < 1100 ? 226 : 248);
         }
     }
 
@@ -116,7 +116,7 @@ public partial class MainWindow : Window
         if (_sidebarVisible)
         {
             SidebarPanel.Visibility = Visibility.Visible;
-            SidebarColumn.Width = new GridLength(ActualWidth < 1100 ? 194 : 220);
+            SidebarColumn.Width = new GridLength(ActualWidth < 1100 ? 226 : 248);
         }
         else
         {
@@ -185,7 +185,10 @@ public partial class MainWindow : Window
 
     private UserControl CreateView(string tag) => tag switch
     {
+        "health" => new HealthCenterView(this),
         "hardware" => new HardwareView(this),
+        "hwdeep" => new HardwareDeepView(this),
+        "sysmgr" => new SystemManagersView(this),
         "optimize" => new OptimizeView(this),
         "appstore" => new AppStoreView(this),
         "config" => new ConfigUpdatesView(this),
@@ -193,11 +196,14 @@ public partial class MainWindow : Window
         "uninstaller" => new UninstallerView(this),
         "startup" => new StartupView(this),
         "cleaner" => new CleanerView(this),
+        "disktools" => new DiskToolsView(this),
+        "automaint" => new AutoMaintenanceView(this),
         "quarantine" => new QuarantineView(this),
         "features" => new FeatureStudioView(this),
         "network" => new NetworkTrafficView(this),
         "lan" => new LanScannerView(this),
         "firewall" => new FirewallToolsView(this),
+        "help" => new HelpView(this),
         "about" => new AboutSettingsView(this),
         _ => new DashboardView(this)
     };
@@ -206,7 +212,10 @@ public partial class MainWindow : Window
     {
         RadioButton? target = tag switch
         {
+            "health" => NavHealth,
             "hardware" => NavHardware,
+            "hwdeep" => NavHardwareDeep,
+            "sysmgr" => NavSysManagers,
             "optimize" => NavOptimize,
             "appstore" => NavAppStore,
             "config" => NavConfigUpdates,
@@ -214,11 +223,14 @@ public partial class MainWindow : Window
             "uninstaller" => NavUninstaller,
             "startup" => NavStartup,
             "cleaner" => NavCleaner,
+            "disktools" => NavDiskTools,
+            "automaint" => NavAutoMaint,
             "quarantine" => NavQuarantine,
             "features" => NavFeatures,
             "network" => NavNetwork,
             "lan" => NavLan,
             "firewall" => NavFirewall,
+            "help" => NavHelp,
             "about" => NavAbout,
             _ => NavDashboard
         };
@@ -265,9 +277,12 @@ public partial class MainWindow : Window
         TxtStatusBar.Text = LocalizationService.T("Hazır.", "Ready.");
 
         LblNavDashboard.Text = LocalizationService.T("Genel Bakış", "Dashboard");
+        LblNavHealth.Text = LocalizationService.T("Sağlık & Gizlilik", "Health & Privacy");
         LblGrpSystem.Text = LocalizationService.T("SİSTEM & PERFORMANS", "SYSTEM & PERFORMANCE");
         LblNavHardware.Text = LocalizationService.T("Donanım & Sağlık", "Hardware & Health");
-        LblNavOptimize.Text = LocalizationService.T("Performans & İnce Ayar", "Performance & Tweaks");
+        LblNavHwDeep.Text = LocalizationService.T("Derin Donanım", "Deep Hardware");
+        LblNavSysMgr.Text = LocalizationService.T("Sistem Yöneticileri", "System Managers");
+        LblNavOptimize.Text = LocalizationService.T("Performans & Ayar", "Performance & Tweaks");
         LblNavAppStore.Text = LocalizationService.T("Uygulama Mağazası", "App Store (240+)");
         LblNavConfig.Text = LocalizationService.T("Yapılandırma & Araçlar", "Config & Tools");
         LblNavIso.Text = LocalizationService.T("Win11 ISO / USB", "Win11 ISO / USB");
@@ -276,6 +291,8 @@ public partial class MainWindow : Window
         LblNavUninstaller.Text = LocalizationService.T("Program Kaldırıcı", "Uninstaller");
         LblNavStartup.Text = LocalizationService.T("Başlangıç Yöneticisi", "Startup Manager");
         LblNavCleaner.Text = LocalizationService.T("Derin Temizlik & Bakım", "Deep Clean & Maint.");
+        LblNavDiskTools.Text = LocalizationService.T("Disk & Dosya Araçları", "Disk & File Tools");
+        LblNavAutoMaint.Text = LocalizationService.T("Otomatik Bakım", "Auto Maintenance");
         LblNavQuarantine.Text = LocalizationService.T("Geri Al (Karantina)", "Undo (Quarantine)");
 
         LblGrpFeatures.Text = LocalizationService.T("WİNDOWS 11 ÖZELLİKLER", "WINDOWS 11 FEATURES");
@@ -287,7 +304,23 @@ public partial class MainWindow : Window
         LblNavFirewall.Text = LocalizationService.T("Güvenlik Duvarı & Araçlar", "Firewall & Tools");
 
         LblGrpApp.Text = LocalizationService.T("UYGULAMA", "APPLICATION");
+        LblNavHelp.Text = LocalizationService.T("Kullanım Rehberi", "User Guide");
         LblNavAbout.Text = LocalizationService.T("Hakkında & Ayarlar", "About & Settings");
+
+        if (UpdateBanner.Visibility == Visibility.Visible && _latestUpdate != null)
+        {
+            TxtUpdateBanner.Text = LocalizationService.Format(
+                "Yeni sürüm mevcut: v{0} (Mevcut: v{1})",
+                "New version available: v{0} (Current: v{1})",
+                _latestUpdate.LatestVersion, _latestUpdate.CurrentVersion);
+            BtnOpenRelease.Content = LocalizationService.T("Uygulama İçi Güncelle", "Update In-App");
+        }
+        if (RebootBanner.Visibility == Visibility.Visible)
+        {
+            TxtRebootBanner.Text = LocalizationService.T(
+                "Bazı değişikliklerin tam olarak etkinleşmesi için bilgisayarınızı yeniden başlatmanız önerilir.",
+                "A system restart is recommended for all changes to take full effect.");
+        }
     }
 
     private void UpdateAdminBadge()
@@ -370,8 +403,9 @@ public partial class MainWindow : Window
 
     private void BtnCopyLog_Click(object sender, RoutedEventArgs e)
     {
-        if (!string.IsNullOrEmpty(TxtConsoleLog.Text))
-            Clipboard.SetText(TxtConsoleLog.Text);
+        if (string.IsNullOrEmpty(TxtConsoleLog.Text)) return;
+        try { Clipboard.SetText(TxtConsoleLog.Text); }
+        catch (Exception ex) { StudioLogService.Warn("Clipboard", ex.Message); }
     }
 
     private void BtnClearLog_Click(object sender, RoutedEventArgs e)
@@ -385,7 +419,8 @@ public partial class MainWindow : Window
         Dispatcher.BeginInvoke(() =>
         {
             TxtConsoleLog.AppendText(entry.FormattedLine + Environment.NewLine);
-            TxtConsoleLog.ScrollToEnd();
+            if (ConsoleDrawer.Visibility == Visibility.Visible)
+                TxtConsoleLog.ScrollToEnd();
             TxtStatusBar.Text = entry.Message;
         });
     }
@@ -406,22 +441,45 @@ public partial class MainWindow : Window
         var res = await Context.UpdateChecker.CheckForUpdatesAsync();
         if (res.Success && res.IsUpdateAvailable)
         {
-            _latestReleaseUrl = res.ReleaseUrl;
+            _latestUpdate = res;
             Dispatcher.Invoke(() =>
             {
                 TxtUpdateBanner.Text = LocalizationService.Format(
                     "Yeni sürüm mevcut: v{0} (Mevcut: v{1})",
                     "New version available: v{0} (Current: v{1})",
                     res.LatestVersion, res.CurrentVersion);
-                BtnOpenRelease.Content = LocalizationService.T("İndir / İncele", "Download / View");
+                BtnOpenRelease.Content = LocalizationService.T("Uygulama İçi Güncelle", "Update In-App");
                 UpdateBanner.Visibility = Visibility.Visible;
             });
         }
     }
 
-    private void BtnOpenRelease_Click(object sender, RoutedEventArgs e)
+    private async void BtnOpenRelease_Click(object sender, RoutedEventArgs e)
     {
-        Process.Start(new ProcessStartInfo(_latestReleaseUrl) { UseShellExecute = true });
+        if (_latestUpdate is null || !_latestUpdate.IsUpdateAvailable)
+        {
+            NavigateTo("about");
+            return;
+        }
+        BtnOpenRelease.IsEnabled = false;
+        SetBusy(true, LocalizationService.T("Güncelleme indiriliyor...", "Downloading update..."));
+        try
+        {
+            var prog = new Progress<double>(p => SetBusy(true, LocalizationService.Format("Güncelleme indiriliyor... %{0:F0}", "Downloading update... {0:F0}%", p)));
+            var (ok, msg) = await UpdateInstaller.DownloadAndApplyAsync(_latestUpdate, prog, CancellationToken.None);
+            MessageBox.Show(msg, "WinCore Studio", MessageBoxButton.OK, ok ? MessageBoxImage.Information : MessageBoxImage.Warning);
+            if (ok && string.IsNullOrEmpty(Path.GetExtension(_latestUpdate.AssetName)) == false &&
+                _latestUpdate.AssetName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) &&
+                !_latestUpdate.AssetName.Contains("setup", StringComparison.OrdinalIgnoreCase))
+            {
+                Close();
+            }
+        }
+        finally
+        {
+            SetBusy(false, LocalizationService.T("Hazır.", "Ready."));
+            BtnOpenRelease.IsEnabled = true;
+        }
     }
 
     private void BtnCloseUpdateBanner_Click(object sender, RoutedEventArgs e) => UpdateBanner.Visibility = Visibility.Collapsed;

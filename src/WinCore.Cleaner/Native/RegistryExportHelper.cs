@@ -1,6 +1,7 @@
 using System.Text;
 using WinCore.Cleaner.Models;
 using WinCore.Cleaner.Safety;
+using WinCore.Shared;
 using Microsoft.Win32;
 
 namespace WinCore.Cleaner.Native;
@@ -43,6 +44,41 @@ public static class RegistryExportHelper
             default:
                 return false;
         }
+    }
+
+    public static List<QuarantinedRegistryKey> ExportKeyAllViews(string fullPath, string? valueNameOnly = null)
+    {
+        var results = new List<QuarantinedRegistryKey>();
+        if (!TryParseRegistryPath(fullPath, out var hive, out string subKeyPath, out _))
+            return results;
+
+        string normPath = SafetyGuard.NormalizeRegistryPath(fullPath);
+        foreach (bool is32 in new[] { false, true })
+        {
+            try
+            {
+                var view = is32 ? RegistryView.Registry32 : RegistryView.Registry64;
+                using var baseKey = RegistryKey.OpenBaseKey(hive, view);
+                using var key = baseKey.OpenSubKey(subKeyPath, writable: false);
+                if (key == null) continue;
+
+                var exported = ExportOpenKey(normPath, key, valueNameOnly, is32BitView: is32);
+                if (!string.IsNullOrEmpty(valueNameOnly) && exported.Values.Count == 0)
+                    continue;
+
+                // For HKCU/HKCR/HKU, 64-bit and 32-bit views share the same backing store unless WOW6432Node is used
+                if (hive != RegistryHive.LocalMachine && is32 && results.Count > 0)
+                    continue;
+
+                results.Add(exported);
+            }
+            catch (Exception ex)
+            {
+                StudioLogService.Warn("RegistryExport", $"View {(is32 ? "32" : "64")} export failed for {normPath}: {ex.Message}");
+            }
+        }
+
+        return results;
     }
 
     public static QuarantinedRegistryKey? ExportKey(string fullPath, string? valueNameOnly = null, bool is32BitView = false)
@@ -113,9 +149,9 @@ public static class RegistryExportHelper
                     result.SubKeys.Add(ExportOpenKey($"{normPath}\\{subName}", subKey, null, is32BitView));
                 }
             }
-            catch
+            catch (Exception ex)
             {
-                // Skip unreadable subkeys
+                StudioLogService.Warn("RegistryExport", $"Skipped unreadable subkey {normPath}\\{subName}: {ex.Message}");
             }
         }
 
@@ -132,7 +168,7 @@ public static class RegistryExportHelper
                 Kind = kind.ToString(),
                 MultiStringData = value as string[] ?? []
             },
-            RegistryValueKind.Binary => new QuarantinedRegistryValue
+            RegistryValueKind.Binary or RegistryValueKind.None => new QuarantinedRegistryValue
             {
                 Name = name,
                 Kind = kind.ToString(),
@@ -174,14 +210,58 @@ public static class RegistryExportHelper
             if (!Enum.TryParse<RegistryValueKind>(val.Kind, out var kind))
                 kind = RegistryValueKind.String;
 
-            object boxed = kind switch
+            object? boxed = null;
+            switch (kind)
             {
-                RegistryValueKind.MultiString => val.MultiStringData ?? [],
-                RegistryValueKind.Binary => Convert.FromBase64String(val.Data),
-                RegistryValueKind.DWord => unchecked((int)uint.Parse(val.Data)),
-                RegistryValueKind.QWord => unchecked((long)ulong.Parse(val.Data)),
-                _ => val.Data
-            };
+                case RegistryValueKind.MultiString:
+                    boxed = val.MultiStringData ?? [];
+                    break;
+                case RegistryValueKind.Binary:
+                case RegistryValueKind.None:
+                    if (string.IsNullOrEmpty(val.Data))
+                    {
+                        boxed = Array.Empty<byte>();
+                    }
+                    else
+                    {
+                        try
+                        {
+                            boxed = Convert.FromBase64String(val.Data);
+                        }
+                        catch (FormatException ex)
+                        {
+                            StudioLogService.Warn("RegistryExport", $"Corrupted Base64 value skipped ({entry.FullKeyPath}\\{val.Name}): {ex.Message}");
+                            continue;
+                        }
+                    }
+                    break;
+                case RegistryValueKind.DWord:
+                    if (uint.TryParse(val.Data, out uint dw))
+                    {
+                        boxed = unchecked((int)dw);
+                    }
+                    else
+                    {
+                        StudioLogService.Warn("RegistryExport", $"Corrupted DWord value skipped ({entry.FullKeyPath}\\{val.Name}): '{val.Data}'");
+                        continue;
+                    }
+                    break;
+                case RegistryValueKind.QWord:
+                    if (ulong.TryParse(val.Data, out ulong qw))
+                    {
+                        boxed = unchecked((long)qw);
+                    }
+                    else
+                    {
+                        StudioLogService.Warn("RegistryExport", $"Corrupted QWord value skipped ({entry.FullKeyPath}\\{val.Name}): '{val.Data}'");
+                        continue;
+                    }
+                    break;
+                default:
+                    boxed = val.Data ?? string.Empty;
+                    break;
+            }
+
             key.SetValue(val.Name, boxed, kind);
         }
 
@@ -226,8 +306,21 @@ public static class RegistryExportHelper
                     sb.AppendLine($"{valName}=hex(b):{string.Join(",", qBytes.Select(b => b.ToString("x2")))}");
                     break;
                 case nameof(RegistryValueKind.Binary):
-                    byte[] bytes = Convert.FromBase64String(val.Data);
+                    byte[] bytes = TryDecodeBase64(val.Data);
                     sb.AppendLine($"{valName}=hex:{string.Join(",", bytes.Select(b => b.ToString("x2")))}");
+                    break;
+                case nameof(RegistryValueKind.None):
+                    byte[] noneBytes = TryDecodeBase64(val.Data);
+                    sb.AppendLine($"{valName}=hex(0):{string.Join(",", noneBytes.Select(b => b.ToString("x2")))}");
+                    break;
+                case nameof(RegistryValueKind.ExpandString):
+                    byte[] expBytes = Encoding.Unicode.GetBytes(val.Data + "\0");
+                    sb.AppendLine($"{valName}=hex(2):{string.Join(",", expBytes.Select(b => b.ToString("x2")))}");
+                    break;
+                case nameof(RegistryValueKind.MultiString):
+                    string multi = string.Join("\0", val.MultiStringData ?? []) + "\0\0";
+                    byte[] multiBytes = Encoding.Unicode.GetBytes(multi);
+                    sb.AppendLine($"{valName}=hex(7):{string.Join(",", multiBytes.Select(b => b.ToString("x2")))}");
                     break;
                 default:
                     sb.AppendLine($"{valName}=\"{EscapeRegString(val.Data)}\"");
@@ -240,6 +333,13 @@ public static class RegistryExportHelper
         {
             AppendRegKey(sb, sub);
         }
+    }
+
+    private static byte[] TryDecodeBase64(string? data)
+    {
+        if (string.IsNullOrEmpty(data)) return [];
+        try { return Convert.FromBase64String(data); }
+        catch { return []; }
     }
 
     private static string EscapeRegString(string s) => s.Replace("\\", "\\\\").Replace("\"", "\\\"");

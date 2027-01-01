@@ -127,11 +127,22 @@ public sealed class InstallMonitorService : IDisposable
 
     public bool DeleteTrace(string traceId)
     {
-        if (!Directory.Exists(TracesRoot)) return false;
-        foreach (string file in Directory.EnumerateFiles(TracesRoot, $"{traceId}_*.trace.json"))
+        if (string.IsNullOrWhiteSpace(traceId) ||
+            traceId.IndexOfAny(['*', '?', '/', '\\', ':', '"', '<', '>', '|']) >= 0 ||
+            traceId.Contains(".."))
         {
-            File.Delete(file);
-            return true;
+            return false;
+        }
+        if (!Directory.Exists(TracesRoot)) return false;
+        string prefix = traceId + "_";
+        foreach (string file in Directory.EnumerateFiles(TracesRoot, "*.trace.json"))
+        {
+            string name = Path.GetFileName(file);
+            if (name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            {
+                File.Delete(file);
+                return true;
+            }
         }
         return false;
     }

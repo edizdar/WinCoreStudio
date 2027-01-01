@@ -1,0 +1,12 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>WinCore.Tools</RootNamespace>
+    <AssemblyName>WinCore.Tools</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\WinCore.Shared\WinCore.Shared.csproj" />
+    <ProjectReference Include="..\WinCore.Cleaner\WinCore.Cleaner.csproj" />
+    <ProjectReference Include="..\WinCore.Optimize\WinCore.Optimize.csproj" />
+  </ItemGroup>
+</Project>

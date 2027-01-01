@@ -82,34 +82,37 @@ public sealed class Win11IsoCreatorService
         var injectFlag = options.InjectHostDrivers ? "$true" : "$false";
 
         var script = $$"""
+            $dstPath = '{{safeDst}}'
+            $workPath = '{{safeWork}}'
             $img = Mount-DiskImage -ImagePath '{{safeIso}}' -PassThru -ErrorAction Stop
             try {
                 Start-Sleep -Milliseconds 600
                 $letter = ($img | Get-Volume).DriveLetter
+                if (-not $letter) { throw 'Could not resolve mounted ISO drive letter.' }
                 Write-Output "Copying ISO contents from ${letter}:\ ..."
-                robocopy "${letter}:\" "{{safeDst}}" /E /NFL /NDL /NJH /NJS /NC /NS | Out-Null
+                robocopy "${letter}:\" "$dstPath" /E /NFL /NDL /NJH /NJS /NC /NS | Out-Null
                 if ($LASTEXITCODE -ge 8) { throw "Robocopy failed with exit code $LASTEXITCODE" }
             } finally {
                 Dismount-DiskImage -ImagePath '{{safeIso}}' -ErrorAction SilentlyContinue | Out-Null
             }
 
-            Get-ChildItem -Path "{{safeDst}}" -Recurse -Force | ForEach-Object { $_.Attributes = 'Normal' } -ErrorAction SilentlyContinue
+            Get-ChildItem -Path $dstPath -Recurse -Force | ForEach-Object { $_.Attributes = 'Normal' } -ErrorAction SilentlyContinue
 
             $eiCfg = "[Channel]`r`nRetail`r`n[VL]`r`n0`r`n"
-            Set-Content -Path "{{safeDst}}\sources\ei.cfg" -Value $eiCfg -Encoding ASCII
-            Remove-Item -Path "{{safeDst}}\sources\PID.txt" -Force -ErrorAction SilentlyContinue
+            Set-Content -Path (Join-Path $dstPath 'sources\ei.cfg') -Value $eiCfg -Encoding ASCII
+            Remove-Item -Path (Join-Path $dstPath 'sources\PID.txt') -Force -ErrorAction SilentlyContinue
 
             if (Test-Path '{{safeAutounattend}}') {
                 $xml = Get-Content -Path '{{safeAutounattend}}' -Raw -Encoding UTF8
                 $xml = $xml -replace '<Value>\d+</Value>(\s*</MetaData>)', '<Value>{{options.EditionIndex}}</Value>$1'
-                Set-Content -Path "{{safeDst}}\autounattend.xml" -Value $xml -Encoding UTF8
+                Set-Content -Path (Join-Path $dstPath 'autounattend.xml') -Value $xml -Encoding UTF8
             }
 
             if ({{injectFlag}}) {
-                $wimPath = "{{safeDst}}\sources\install.wim"
+                $wimPath = Join-Path $dstPath 'sources\install.wim'
                 if (Test-Path $wimPath) {
-                    $drvDir = "{{safeWork}}\drivers"
-                    $mntDir = "{{safeWork}}\mount"
+                    $drvDir = Join-Path $workPath 'drivers'
+                    $mntDir = Join-Path $workPath 'mount'
                     New-Item -ItemType Directory -Path $drvDir, $mntDir -Force | Out-Null
                     Write-Output 'Exporting current system drivers...'
                     dism /Online /Export-Driver /Destination:"$drvDir" | Out-Null
@@ -135,6 +138,8 @@ public sealed class Win11IsoCreatorService
         var safeContents = isoContentsDir.Replace("'", "''");
         var safeOut = outputIsoPath.Replace("'", "''");
         var script = $$"""
+            $srcDir = '{{safeContents}}'
+            $outIso = '{{safeOut}}'
             $oscdimg = Get-Command oscdimg.exe -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source
             if (-not $oscdimg) {
                 $candidates = @(
@@ -146,13 +151,14 @@ public sealed class Win11IsoCreatorService
             if (-not $oscdimg) {
                 Write-Output 'Installing Microsoft.OSCDIMG via WinGet...'
                 winget install --id Microsoft.OSCDIMG --exact --silent --accept-source-agreements --accept-package-agreements | Out-Null
-                $oscdimg = "$env:LOCALAPPDATA\Microsoft\WinGet\Links\oscdimg.exe"
+                $oscdimg = Get-Command oscdimg.exe -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source
+                if (-not $oscdimg) { $oscdimg = "$env:LOCALAPPDATA\Microsoft\WinGet\Links\oscdimg.exe" }
             }
             if (-not (Test-Path $oscdimg)) { throw 'oscdimg.exe not found. Please install Windows ADK or Microsoft.OSCDIMG.' }
-            $bootData = "2#p0,e,b`"{{safeContents}}\boot\etfsboot.com`"#pEF,e,b`"{{safeContents}}\efi\microsoft\boot\efisys.bin`""
-            & $oscdimg -m -o -u2 -udfver102 -bootdata:$bootData -l"WINCORE_WIN11" "{{safeContents}}" "{{safeOut}}"
+            $bootData = "2#p0,e,b`"$srcDir\boot\etfsboot.com`"#pEF,e,b`"$srcDir\efi\microsoft\boot\efisys.bin`""
+            & $oscdimg -m -o -u2 -udfver102 -bootdata:$bootData -l"WINCORE_WIN11" "$srcDir" "$outIso"
             if ($LASTEXITCODE -ne 0) { throw "oscdimg exited with code $LASTEXITCODE" }
-            Write-Output "Bootable ISO created: {{safeOut}}"
+            Write-Output "Bootable ISO created: $outIso"
             """;
         return await PowerShellRunner.RunScriptAsync(script, 600_000, progress, ct).ConfigureAwait(false);
     }
@@ -188,6 +194,11 @@ public sealed class Win11IsoCreatorService
     {
         var safeContents = isoContentsDir.Replace("'", "''");
         var script = $$"""
+            $srcDir = '{{safeContents}}'
+            $targetDisk = Get-Disk -Number {{diskNumber}} -ErrorAction Stop
+            if ($targetDisk.BusType -ne 'USB' -or $targetDisk.IsSystem -or $targetDisk.IsBoot) {
+                throw "Refusing to wipe non-USB or system/boot disk #$($targetDisk.Number) ($($targetDisk.FriendlyName))."
+            }
             Clear-Disk -Number {{diskNumber}} -RemoveData -RemoveOEM -Confirm:$false -ErrorAction Stop
             Initialize-Disk -Number {{diskNumber}} -PartitionStyle GPT -ErrorAction Stop
             $part = New-Partition -DiskNumber {{diskNumber}} -Size 32GB -AssignDriveLetter -ErrorAction SilentlyContinue
@@ -195,8 +206,9 @@ public sealed class Win11IsoCreatorService
             Format-Volume -Partition $part -FileSystem FAT32 -NewFileSystemLabel 'WIN11_CORE' -Confirm:$false | Out-Null
             $dl = $part.DriveLetter
             Write-Output "Copying files to USB (${dl}:\)..."
-            robocopy "{{safeContents}}" "${dl}:\" /E /XF install.wim /NFL /NDL /NJH /NJS /NC /NS | Out-Null
-            $wim = "{{safeContents}}\sources\install.wim"
+            robocopy "$srcDir" "${dl}:\" /E /XF install.wim /NFL /NDL /NJH /NJS /NC /NS | Out-Null
+            if ($LASTEXITCODE -ge 8) { throw "Robocopy failed with exit code $LASTEXITCODE" }
+            $wim = Join-Path $srcDir 'sources\install.wim'
             if (Test-Path $wim) {
                 $sizeMB = (Get-Item $wim).Length / 1MB
                 if ($sizeMB -gt 3800) {

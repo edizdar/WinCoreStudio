@@ -70,11 +70,23 @@ public static partial class SafetyGuard
         @"HKCR\*\SHELL",
         @"HKLM\SOFTWARE\POLICIES",
         @"HKCU\SOFTWARE\POLICIES",
+        @"HKLM\SOFTWARE\POLICIES\MICROSOFT\WINDOWS",
         @"HKLM\SYSTEM",
         @"HKLM\SYSTEM\CURRENTCONTROLSET",
         @"HKLM\SYSTEM\CURRENTCONTROLSET\SERVICES",
-        @"HKLM\SYSTEM\CURRENTCONTROLSET\CONTROL"
+        @"HKLM\SYSTEM\CURRENTCONTROLSET\CONTROL",
+        @"HKLM\SAM",
+        @"HKLM\SECURITY",
+        @"HKLM\HARDWARE",
+        @"HKLM\BCD00000000"
     ];
+
+    private static readonly HashSet<string> ProtectedServiceNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "svchost", "rpcss", "dcomlaunch", "lsm", "samss", "lsass", "wininit",
+        "csrss", "plugplay", "power", "eventlog", "bfe", "mpssvc", "rpceptmapper",
+        "gpsvc", "profsvc", "cryptsvc", "dhcp", "dnscache", "nsi", "windefend"
+    };
 
     public static bool IsProtectedProcessName(string? processName)
     {
@@ -197,6 +209,22 @@ public static partial class SafetyGuard
         Add(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
         Add(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory));
         Add(Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory));
+        Add(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments));
+        Add(Environment.GetFolderPath(Environment.SpecialFolder.CommonDocuments));
+        Add(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures));
+        Add(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos));
+        Add(Environment.GetFolderPath(Environment.SpecialFolder.MyMusic));
+        string userProf = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        if (!string.IsNullOrEmpty(userProf))
+        {
+            Add(Path.Combine(userProf, "Downloads"));
+            Add(Path.Combine(userProf, "OneDrive"));
+        }
+        Add(Environment.GetEnvironmentVariable("OneDrive"));
+        Add(Environment.GetEnvironmentVariable("OneDriveConsumer"));
+        Add(Environment.GetEnvironmentVariable("OneDriveCommercial"));
+        Add(Environment.GetEnvironmentVariable("SystemDrive"));
+        Add(Path.GetPathRoot(Environment.SystemDirectory));
         Add(Environment.GetFolderPath(Environment.SpecialFolder.Programs));
         Add(Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms));
         Add(Environment.GetFolderPath(Environment.SpecialFolder.StartMenu));
@@ -243,6 +271,23 @@ public static partial class SafetyGuard
         string[] segments = path.Split('\\', StringSplitOptions.RemoveEmptyEntries);
         if (segments.Length <= 2) return true; // e.g. HKLM\SOFTWARE or HKCU\Software
 
+        // Protect SAM, SECURITY, HARDWARE, BCD00000000 hives and critical service keys
+        if (path.StartsWith(@"HKLM\SAM\", StringComparison.OrdinalIgnoreCase) ||
+            path.StartsWith(@"HKLM\SECURITY\", StringComparison.OrdinalIgnoreCase) ||
+            path.StartsWith(@"HKLM\HARDWARE\", StringComparison.OrdinalIgnoreCase) ||
+            path.StartsWith(@"HKLM\BCD00000000\", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (!isValueTarget &&
+            path.StartsWith(@"HKLM\SYSTEM\CURRENTCONTROLSET\SERVICES\", StringComparison.OrdinalIgnoreCase) &&
+            segments.Length >= 5 &&
+            ProtectedServiceNames.Contains(segments[4]))
+        {
+            return true;
+        }
+
         // Block HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\<anything directly critical>
         if (!isValueTarget &&
             path.StartsWith(@"HKLM\SOFTWARE\MICROSOFT\WINDOWS NT\CURRENTVERSION", StringComparison.OrdinalIgnoreCase) &&
@@ -254,6 +299,41 @@ public static partial class SafetyGuard
         return false;
     }
 
+    public static bool ContainsPathBoundary(string? candidateText, string? rawTargetPath)
+    {
+        if (string.IsNullOrWhiteSpace(candidateText) || string.IsNullOrWhiteSpace(rawTargetPath))
+            return false;
+
+        string target = NormalizeFilePath(rawTargetPath);
+        if (string.IsNullOrWhiteSpace(target))
+            return false;
+
+        string expandedText = Environment.ExpandEnvironmentVariables(candidateText);
+        int searchStart = 0;
+        while (searchStart <= expandedText.Length - target.Length)
+        {
+            int idx = expandedText.IndexOf(target, searchStart, StringComparison.OrdinalIgnoreCase);
+            if (idx < 0)
+                return false;
+
+            bool startOk = idx == 0 || !IsPathWordChar(expandedText[idx - 1]);
+            int afterIdx = idx + target.Length;
+            bool endOk = afterIdx >= expandedText.Length || IsPathBoundaryEndChar(expandedText[afterIdx]);
+
+            if (startOk && endOk)
+                return true;
+
+            searchStart = idx + 1;
+        }
+
+        return false;
+    }
+
+    private static bool IsPathWordChar(char c) => char.IsLetterOrDigit(c) || c == '_';
+
+    private static bool IsPathBoundaryEndChar(char c) =>
+        c is '\\' or '/' or '"' or '\'' or ' ' or '\t' or '\r' or '\n' or ',' or ';' or '|' or ')' or ']';
+
     public static bool IsItemAllowed(LeftoverItem item)
     {
         return item.Category switch
@@ -263,7 +343,7 @@ public static partial class SafetyGuard
             LeftoverCategory.RegistryValue => !string.IsNullOrWhiteSpace(item.ValueName) &&
                                               !IsProtectedRegistryPath(item.Path, isValueTarget: true),
             LeftoverCategory.Service => !string.IsNullOrWhiteSpace(item.Path) &&
-                                        !item.Path.Equals("svchost", StringComparison.OrdinalIgnoreCase),
+                                        !ProtectedServiceNames.Contains(item.Path.Trim()),
             LeftoverCategory.ScheduledTask => !string.IsNullOrWhiteSpace(item.Path) &&
                                               !item.Path.StartsWith(@"\Microsoft\Windows\", StringComparison.OrdinalIgnoreCase),
             LeftoverCategory.EnvironmentPath => !IsProtectedFilePath(item.Path),

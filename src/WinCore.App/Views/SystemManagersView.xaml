@@ -1,0 +1,145 @@
+﻿<UserControl x:Class="WinCore.App.Views.SystemManagersView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <DockPanel Grid.Row="0" Margin="0,0,0,10">
+            <Border DockPanel.Dock="Left" Width="38" Height="38" CornerRadius="10" Background="#226366F1" BorderBrush="{DynamicResource IndigoBrush}" BorderThickness="1" Margin="0,0,12,0" VerticalAlignment="Center">
+                <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE7C3;" FontSize="18" Foreground="{DynamicResource IndigoBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock x:Name="TxtTitle" Text="Sistem Yöneticileri &amp; Tanılama" FontSize="20" FontWeight="Bold"/>
+                <TextBlock x:Name="TxtSub" Text="İşlem yöneticisi, bağlam menüsü, kısayollar, fontlar, çökme/önyükleme analizi, geri yükleme ve benchmark" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+            </StackPanel>
+        </DockPanel>
+
+        <TabControl Grid.Row="1">
+            <!-- Tab 1: Full Process Manager -->
+            <TabItem x:Name="TabProc" Header="İşlem Yöneticisi">
+                <Grid Margin="8">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <WrapPanel Grid.Row="0" Margin="0,0,0,8">
+                        <Button x:Name="BtnRefreshProc" Content="Yenile" Style="{StaticResource ModernButton}" Margin="0,0,8,0" Click="BtnRefreshProc_Click"/>
+                        <Button x:Name="BtnKillProc" Content="Sonlandır (Ağaç)" Style="{StaticResource DangerButton}" Margin="0,0,8,0" Click="BtnKillProc_Click"/>
+                        <Button x:Name="BtnSuspendProc" Content="Askıya Al" Style="{StaticResource ModernButton}" Margin="0,0,6,0" Click="BtnSuspendProc_Click"/>
+                        <Button x:Name="BtnResumeProc" Content="Devam Et" Style="{StaticResource ModernButton}" Margin="0,0,6,0" Click="BtnResumeProc_Click"/>
+                    </WrapPanel>
+                    <DataGrid x:Name="GridProcs" Grid.Row="1" IsReadOnly="True">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="PID" Binding="{Binding Pid}" Width="75"/>
+                            <DataGridTextColumn Header="Ad" Binding="{Binding Name}" Width="1.2*"/>
+                            <DataGridTextColumn Header="RAM" Binding="{Binding MemoryText}" Width="95"/>
+                            <DataGridTextColumn Header="Öncelik" Binding="{Binding Priority}" Width="110"/>
+                            <DataGridTextColumn Header="Thread" Binding="{Binding Threads}" Width="70"/>
+                            <DataGridTextColumn Header="Yol" Binding="{Binding FilePath}" Width="2*"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </TabItem>
+
+            <!-- Tab 2: Context Menu & Shortcuts -->
+            <TabItem x:Name="TabCtx" Header="Bağlam Menüsü &amp; Kısayollar">
+                <Grid Margin="8">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <WrapPanel Grid.Row="0" Margin="0,0,0,6">
+                        <Button x:Name="BtnLoadCtx" Content="Sağ Tık Tara" Style="{StaticResource PrimaryButton}" Margin="0,0,8,0" Click="BtnLoadCtx_Click"/>
+                        <Button x:Name="BtnToggleCtx" Content="Aç / Kapat" Style="{StaticResource ModernButton}" Click="BtnToggleCtx_Click"/>
+                    </WrapPanel>
+                    <DataGrid x:Name="GridCtx" Grid.Row="1" Margin="0,0,0,10" IsReadOnly="True">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Kapsam" Binding="{Binding Scope}" Width="140"/>
+                            <DataGridTextColumn Header="Ad" Binding="{Binding Name}" Width="1.2*"/>
+                            <DataGridCheckBoxColumn Header="Etkin" Binding="{Binding IsEnabled}" Width="60"/>
+                            <DataGridTextColumn Header="Komut" Binding="{Binding Command}" Width="2*"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+
+                    <WrapPanel Grid.Row="2" Margin="0,0,0,6">
+                        <Button x:Name="BtnScanLnk" Content="Kırık Kısayolları Tara" Style="{StaticResource PrimaryButton}" Margin="0,0,8,0" Click="BtnScanLnk_Click"/>
+                        <Button x:Name="BtnDelLnk" Content="Seçilenleri Sil" Style="{StaticResource DangerButton}" Click="BtnDelLnk_Click"/>
+                    </WrapPanel>
+                    <DataGrid x:Name="GridLnk" Grid.Row="3">
+                        <DataGrid.Columns>
+                            <DataGridCheckBoxColumn Header="Seç" Binding="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" Width="50"/>
+                            <DataGridTextColumn Header="Kısayol" Binding="{Binding Name}" Width="1.1*"/>
+                            <DataGridCheckBoxColumn Header="Kırık" Binding="{Binding IsBroken}" Width="60" IsReadOnly="True"/>
+                            <DataGridTextColumn Header="Hedef" Binding="{Binding TargetPath}" Width="2*"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </TabItem>
+
+            <!-- Tab 3: Crash, Boot, Restore Points & Fonts/Associations -->
+            <TabItem x:Name="TabDiag" Header="Çökme, Önyükleme &amp; Geri Yükleme">
+                <Grid Margin="8">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <WrapPanel Grid.Row="0" Margin="0,0,0,8">
+                        <Button x:Name="BtnLoadCrashes" Content="Çökmeleri Tara" Style="{StaticResource PrimaryButton}" Margin="0,0,8,0" Click="BtnLoadCrashes_Click"/>
+                        <Button x:Name="BtnLoadBoot" Content="Açılış Süresi" Style="{StaticResource ModernButton}" Margin="0,0,8,0" Click="BtnLoadBoot_Click"/>
+                        <Button x:Name="BtnLoadRestore" Content="Geri Yükleme Noktaları" Style="{StaticResource ModernButton}" Margin="0,0,8,0" Click="BtnLoadRestore_Click"/>
+                        <Button x:Name="BtnLoadAssoc" Content="Dosya İlişkileri" Style="{StaticResource ModernButton}" Margin="0,0,8,0" Click="BtnLoadAssoc_Click"/>
+                        <Button x:Name="BtnLoadFonts" Content="Yazı Tipleri" Style="{StaticResource ModernButton}" Click="BtnLoadFonts_Click"/>
+                    </WrapPanel>
+                    <DataGrid x:Name="GridDiagTop" Grid.Row="1" Margin="0,0,0,8" IsReadOnly="True"/>
+                    <DataGrid x:Name="GridDiagBottom" Grid.Row="2" IsReadOnly="True"/>
+                </Grid>
+            </TabItem>
+
+            <!-- Tab 4: Benchmark, Power Timeouts & Desktop Icons -->
+            <TabItem x:Name="TabBench" Header="Benchmark, Güç &amp; Simgeler">
+                <StackPanel Margin="10">
+                    <Border Style="{StaticResource CardBorder}" Margin="0,0,0,10">
+                        <StackPanel>
+                            <TextBlock x:Name="LblBench" Text="CPU / RAM / Disk Hızlı Benchmark" FontWeight="Bold" FontSize="14" Margin="0,0,0,6"/>
+                            <Button x:Name="BtnRunBench" Content="Benchmark Başlat" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Left" Click="BtnRunBench_Click"/>
+                            <TextBlock x:Name="TxtBenchResult" Margin="0,8,0,0" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource CardBorder}" Margin="0,0,0,10">
+                        <StackPanel>
+                            <TextBlock x:Name="LblPower" Text="Güç Planı Zaman Aşımları (dakika)" FontWeight="Bold" FontSize="14" Margin="0,0,0,6"/>
+                            <WrapPanel>
+                                <TextBlock Text="Priz Ekran:" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                                <TextBox x:Name="TxtMonAc" Text="15" Width="55" Margin="0,0,10,0"/>
+                                <TextBlock Text="Priz Uyku:" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                                <TextBox x:Name="TxtSlpAc" Text="30" Width="55" Margin="0,0,10,0"/>
+                                <TextBlock Text="Pil Ekran:" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                                <TextBox x:Name="TxtMonDc" Text="5" Width="55" Margin="0,0,10,0"/>
+                                <TextBlock Text="Pil Uyku:" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                                <TextBox x:Name="TxtSlpDc" Text="15" Width="55" Margin="0,0,12,0"/>
+                                <Button x:Name="BtnApplyPower" Content="Uygula" Style="{StaticResource PrimaryButton}" Click="BtnApplyPower_Click"/>
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource CardBorder}">
+                        <StackPanel>
+                            <TextBlock x:Name="LblIcons" Text="Masaüstü Öğe / Simge Yedeği" FontWeight="Bold" FontSize="14" Margin="0,0,0,6"/>
+                            <WrapPanel>
+                                <Button x:Name="BtnSaveIcons" Content="Mevcut Düzeni Kaydet" Style="{StaticResource ModernButton}" Margin="0,0,10,0" Click="BtnSaveIcons_Click"/>
+                                <TextBlock x:Name="TxtIconStatus" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </TabItem>
+        </TabControl>
+    </Grid>
+</UserControl>

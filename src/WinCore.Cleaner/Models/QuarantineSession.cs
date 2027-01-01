@@ -28,6 +28,12 @@ public sealed class QuarantinedRegistryKey
     public List<QuarantinedRegistryKey> SubKeys { get; init; } = [];
 }
 
+public sealed class QuarantinedTaskEntry
+{
+    public string TaskPath { get; init; } = string.Empty;
+    public string XmlContent { get; init; } = string.Empty;
+}
+
 public sealed class QuarantineSession
 {
     public string SessionId { get; init; } = string.Empty;
@@ -35,6 +41,7 @@ public sealed class QuarantineSession
     public DateTimeOffset CreatedAt { get; init; } = DateTimeOffset.UtcNow;
     public List<QuarantinedFileEntry> Files { get; init; } = [];
     public List<QuarantinedRegistryKey> RegistryEntries { get; init; } = [];
+    public List<QuarantinedTaskEntry> ScheduledTasks { get; init; } = [];
     public List<string> Warnings { get; init; } = [];
     public long TotalBackedUpBytes { get; set; }
 
@@ -42,7 +49,7 @@ public sealed class QuarantineSession
     public string SessionDirectory { get; set; } = string.Empty;
 
     [JsonIgnore]
-    public int TotalItemCount => Files.Count + RegistryEntries.Count;
+    public int TotalItemCount => Files.Count + RegistryEntries.Count + ScheduledTasks.Count;
 
     [JsonIgnore]
     public string FormattedSize => InstalledApp.FormatBytes(TotalBackedUpBytes);

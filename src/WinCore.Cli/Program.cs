@@ -156,8 +156,12 @@ try
                 using var geo = new GeoIpService();
                 using var mon = new TrafficMonitorService(geo, new AlertManagerService());
                 var ifaces = mon.GetInterfaces();
-                if (asJson) Console.WriteLine(JsonSerializer.Serialize(ifaces, jsonOptions));
-                else foreach (var i in ifaces) Console.WriteLine($"[{(i.IsUp ? "UP  " : "DOWN")}] {i.Name,-22} IPv4={i.IPv4,-15} MAC={i.MacAddress}");
+                try
+                {
+                    if (asJson) Console.WriteLine(JsonSerializer.Serialize(ifaces, jsonOptions));
+                    else foreach (var i in ifaces) Console.WriteLine($"[{(i.IsUp ? "UP  " : "DOWN")}] {i.Name,-22} IPv4={i.IPv4,-15} MAC={i.MacAddress}");
+                }
+                catch (IOException) { /* downstream pipe closed early */ }
                 return 0;
             }
             if (sub == "firewall")

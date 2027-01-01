@@ -1,0 +1,32 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build & Test
+        run: |
+          dotnet build WinCoreStudio.sln -c Release
+          dotnet test WinCoreStudio.sln -c Release --no-build
+      - name: Publish Single-File Portable
+        run: |
+          dotnet publish src\WinCore.App\WinCore.App.csproj -c Release -r win-x64 -p:SelfContained=false -p:PublishSingleFile=true -o dist\WinCoreStudio
+          dotnet publish src\WinCore.Cli\WinCore.Cli.csproj -c Release -r win-x64 -p:SelfContained=false -p:PublishSingleFile=true -o dist\WinCoreStudio\cli
+          Compress-Archive -Path dist\WinCoreStudio\* -DestinationPath "WinCoreStudio-${{ github.ref_name }}-win-x64.zip" -Force
+      - name: GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: WinCoreStudio-${{ github.ref_name }}-win-x64.zip
+          generate_release_notes: true

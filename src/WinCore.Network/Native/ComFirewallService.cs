@@ -152,29 +152,49 @@ public sealed class ComFirewallService
         return DeleteRulePair(BuildIpRuleBaseId(parsed.ToString()));
     }
 
+    private static void ReleaseCom(object? obj)
+    {
+        if (obj is not null && System.Runtime.InteropServices.Marshal.IsComObject(obj))
+        {
+            try { System.Runtime.InteropServices.Marshal.ReleaseComObject(obj); } catch { }
+        }
+    }
+
     public (bool Success, string Message) ToggleRule(string ruleNameOrBaseId, bool enabled)
     {
         if (!PrivilegeHelper.IsRunningAsAdministrator())
             return (false, LocalizationService.T("Yönetici yetkisi gerekir.", "Administrator privileges required."));
 
+        object? policyObj = null;
+        object? rulesObj = null;
         try
         {
             var policyType = Type.GetTypeFromProgID("HNetCfg.FwPolicy2");
             if (policyType is null) return (false, "HNetCfg.FwPolicy2 unavailable.");
-            dynamic? policy = Activator.CreateInstance(policyType);
-            if (policy is null) return (false, "HNetCfg.FwPolicy2 unavailable.");
+            policyObj = Activator.CreateInstance(policyType);
+            if (policyObj is null) return (false, "HNetCfg.FwPolicy2 unavailable.");
+            dynamic policy = policyObj;
+            rulesObj = policy.Rules;
+            dynamic rules = rulesObj;
 
             int updated = 0;
-            foreach (dynamic rule in policy.Rules)
+            foreach (dynamic rule in rules)
             {
-                string name;
-                try { name = (string?)rule.Name ?? string.Empty; } catch { continue; }
-                if (name.Equals(ruleNameOrBaseId, StringComparison.OrdinalIgnoreCase) ||
-                    name.Equals($"{ruleNameOrBaseId}_OUT", StringComparison.OrdinalIgnoreCase) ||
-                    name.Equals($"{ruleNameOrBaseId}_IN", StringComparison.OrdinalIgnoreCase))
+                try
                 {
-                    rule.Enabled = enabled;
-                    updated++;
+                    string name;
+                    try { name = (string?)rule.Name ?? string.Empty; } catch { continue; }
+                    if (name.Equals(ruleNameOrBaseId, StringComparison.OrdinalIgnoreCase) ||
+                        name.Equals($"{ruleNameOrBaseId}_OUT", StringComparison.OrdinalIgnoreCase) ||
+                        name.Equals($"{ruleNameOrBaseId}_IN", StringComparison.OrdinalIgnoreCase))
+                    {
+                        rule.Enabled = enabled;
+                        updated++;
+                    }
+                }
+                finally
+                {
+                    ReleaseCom(rule);
                 }
             }
 
@@ -186,6 +206,11 @@ public sealed class ComFirewallService
         {
             return (false, ex.Message);
         }
+        finally
+        {
+            ReleaseCom(rulesObj);
+            ReleaseCom(policyObj);
+        }
     }
 
     public (bool Success, string Message) DeleteRulePair(string baseId)
@@ -193,17 +218,25 @@ public sealed class ComFirewallService
         if (!PrivilegeHelper.IsRunningAsAdministrator())
             return (false, LocalizationService.T("Yönetici yetkisi gerekir.", "Administrator privileges required."));
 
+        if (string.IsNullOrWhiteSpace(baseId) || baseId.IndexOfAny(['"', '\r', '\n', '\0']) >= 0)
+            return (false, LocalizationService.T("Geçersiz kural kimliği.", "Invalid rule identifier."));
+
+        object? policyObj = null;
+        object? rulesObj = null;
         try
         {
             var policyType = Type.GetTypeFromProgID("HNetCfg.FwPolicy2");
             if (policyType is not null)
             {
-                dynamic? policy = Activator.CreateInstance(policyType);
-                if (policy is not null)
+                policyObj = Activator.CreateInstance(policyType);
+                if (policyObj is not null)
                 {
+                    dynamic policy = policyObj;
+                    rulesObj = policy.Rules;
+                    dynamic rules = rulesObj;
                     foreach (var suffix in new[] { "_OUT", "_IN", "" })
                     {
-                        try { policy.Rules.Remove(baseId + suffix); } catch { /* ignore */ }
+                        try { rules.Remove(baseId + suffix); } catch { /* ignore */ }
                     }
                     return (true, LocalizationService.T("Güvenlik Duvarı kuralı kaldırıldı.", "Firewall rule removed."));
                 }
@@ -213,41 +246,73 @@ public sealed class ComFirewallService
         {
             StudioLogService.Warn("Firewall", $"COM delete fallback to netsh: {ex.Message}");
         }
+        finally
+        {
+            ReleaseCom(rulesObj);
+            ReleaseCom(policyObj);
+        }
 
         // Netsh fallback
+        bool anyOk = false;
         foreach (var suffix in new[] { "_OUT", "_IN" })
         {
-            ProcessRunner.RunAsync("netsh.exe", $"advfirewall firewall delete rule name=\"{baseId}{suffix}\"", 8000)
+            var res = ProcessRunner.RunAsync("netsh.exe", $"advfirewall firewall delete rule name=\"{baseId}{suffix}\"", 8000)
                 .GetAwaiter().GetResult();
+            if (res.Success) anyOk = true;
         }
-        return (true, LocalizationService.T("Güvenlik Duvarı kuralı kaldırıldı.", "Firewall rule removed."));
+        return anyOk
+            ? (true, LocalizationService.T("Güvenlik Duvarı kuralı kaldırıldı.", "Firewall rule removed."))
+            : (false, LocalizationService.T("Güvenlik Duvarı kuralı kaldırılamadı.", "Failed to remove firewall rule."));
     }
 
     private (bool Success, string Message) CreateBlockPair(string baseName, string? appPath, string? remoteIp)
     {
+        object? policyObj = null;
+        object? rulesObj = null;
+        var addedComRules = new List<string>(2);
         try
         {
             var policyType = Type.GetTypeFromProgID("HNetCfg.FwPolicy2");
             var ruleType = Type.GetTypeFromProgID("HNetCfg.FWRule");
             if (policyType is not null && ruleType is not null)
             {
-                dynamic? policy = Activator.CreateInstance(policyType);
-                if (policy is not null)
+                policyObj = Activator.CreateInstance(policyType);
+                if (policyObj is not null)
                 {
+                    dynamic policy = policyObj;
+                    rulesObj = policy.Rules;
+                    dynamic rules = rulesObj;
                     foreach (var (suffix, dir) in new[] { ("_OUT", 2), ("_IN", 1) })
                     {
                         var ruleName = baseName + suffix;
-                        try { policy.Rules.Remove(ruleName); } catch { }
-                        dynamic rule = Activator.CreateInstance(ruleType)!;
-                        rule.Name = ruleName;
-                        rule.Description = "Managed by WinCore Studio";
-                        rule.Direction = dir;    // 1=IN, 2=OUT
-                        rule.Action = 0;         // 0=BLOCK
-                        rule.Profiles = 0x7FFFFFFF; // All profiles
-                        rule.Enabled = true;
-                        if (!string.IsNullOrWhiteSpace(appPath)) rule.ApplicationName = appPath;
-                        if (!string.IsNullOrWhiteSpace(remoteIp)) rule.RemoteAddresses = remoteIp;
-                        policy.Rules.Add(rule);
+                        try { rules.Remove(ruleName); } catch { /* ignore if absent */ }
+                        object? ruleObj = Activator.CreateInstance(ruleType);
+                        if (ruleObj is null)
+                        {
+                            foreach (var added in addedComRules)
+                            {
+                                try { rules.Remove(added); } catch { /* best-effort rollback */ }
+                            }
+                            throw new InvalidOperationException("Failed to create HNetCfg.FWRule instance.");
+                        }
+                        try
+                        {
+                            dynamic rule = ruleObj;
+                            rule.Name = ruleName;
+                            rule.Description = "Managed by WinCore Studio";
+                            rule.Direction = dir;    // 1=IN, 2=OUT
+                            rule.Action = 0;         // 0=BLOCK
+                            rule.Profiles = 0x7FFFFFFF; // All profiles
+                            rule.Enabled = true;
+                            if (!string.IsNullOrWhiteSpace(appPath)) rule.ApplicationName = appPath;
+                            if (!string.IsNullOrWhiteSpace(remoteIp)) rule.RemoteAddresses = remoteIp;
+                            rules.Add(rule);
+                            addedComRules.Add(ruleName);
+                        }
+                        finally
+                        {
+                            ReleaseCom(ruleObj);
+                        }
                     }
                     return (true, LocalizationService.T("Engelleme kuralı oluşturuldu.", "Block rule created."));
                 }
@@ -255,21 +320,44 @@ public sealed class ComFirewallService
         }
         catch (Exception ex)
         {
+            if (rulesObj is not null && addedComRules.Count > 0)
+            {
+                dynamic rules = rulesObj;
+                foreach (var added in addedComRules)
+                {
+                    try { rules.Remove(added); } catch { /* best-effort rollback */ }
+                }
+            }
             StudioLogService.Warn("Firewall", $"COM add fallback to netsh: {ex.Message}");
         }
+        finally
+        {
+            ReleaseCom(rulesObj);
+            ReleaseCom(policyObj);
+        }
 
-        // Netsh fallback
+        // Netsh fallback with rollback on partial failure
+        var addedNetshRules = new List<string>(2);
         foreach (var (suffix, dir) in new[] { ("_OUT", "out"), ("_IN", "in") })
         {
+            var fullRuleName = $"{baseName}{suffix}";
             var targetArg = !string.IsNullOrWhiteSpace(appPath)
                 ? $"program=\"{appPath}\""
                 : $"remoteip={remoteIp}";
             var res = ProcessRunner.RunAsync(
                 "netsh.exe",
-                $"advfirewall firewall add rule name=\"{baseName}{suffix}\" dir={dir} action=block enable=yes profile=any {targetArg}",
+                $"advfirewall firewall add rule name=\"{fullRuleName}\" dir={dir} action=block enable=yes profile=any {targetArg}",
                 10_000).GetAwaiter().GetResult();
             if (!res.Success)
+            {
+                foreach (var added in addedNetshRules)
+                {
+                    ProcessRunner.RunAsync("netsh.exe", $"advfirewall firewall delete rule name=\"{added}\"", 5000)
+                        .GetAwaiter().GetResult();
+                }
                 return (false, string.IsNullOrWhiteSpace(res.StandardError) ? res.StandardOutput : res.StandardError);
+            }
+            addedNetshRules.Add(fullRuleName);
         }
         return (true, LocalizationService.T("Engelleme kuralı oluşturuldu.", "Block rule created."));
     }

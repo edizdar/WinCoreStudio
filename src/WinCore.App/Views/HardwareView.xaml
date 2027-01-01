@@ -109,7 +109,7 @@
                                                         <Run Text=")"/>
                                                     </TextBlock>
                                                 </DockPanel>
-                                                <ProgressBar Minimum="0" Maximum="100" Value="{Binding UsedPercent}" Height="7"/>
+                                                <ProgressBar Minimum="0" Maximum="100" Value="{Binding UsedPercent, Mode=OneWay}" Height="7"/>
                                             </StackPanel>
                                         </Border>
                                     </DataTemplate>

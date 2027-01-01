@@ -281,8 +281,13 @@ public sealed class JunkCleanerService
     {
         try
         {
-            var opt = recursive ? SearchOption.AllDirectories : SearchOption.TopDirectoryOnly;
-            foreach (string file in Directory.EnumerateFiles(directory, pattern, opt))
+            var enumOpts = new EnumerationOptions
+            {
+                RecurseSubdirectories = recursive,
+                AttributesToSkip = FileAttributes.ReparsePoint,
+                IgnoreInaccessible = true
+            };
+            foreach (string file in Directory.EnumerateFiles(directory, pattern, enumOpts))
             {
                 ct.ThrowIfCancellationRequested();
                 try

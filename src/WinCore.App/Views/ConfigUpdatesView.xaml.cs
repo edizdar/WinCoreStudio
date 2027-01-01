@@ -96,7 +96,7 @@ public partial class ConfigUpdatesView : UserControl, IStudioView
         var progress = new Progress<string>(l => StudioLogService.Info("Features", l));
         var res = await _main.Context.Boost.EnableWindowsFeaturesAsync(sel, progress);
         _main.SetBusy(false, res.Success ? LocalizationService.T("Tamamlandı.", "Done.") : res.StandardError);
-        _main.ShowRebootBanner();
+        if (res.Success) _main.ShowRebootBanner();
     }
 
     private async void BtnLoadCaps_Click(object sender, RoutedEventArgs e)

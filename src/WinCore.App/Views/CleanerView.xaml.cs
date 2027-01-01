@@ -33,6 +33,8 @@ public partial class CleanerView : UserControl, IStudioView
         TabMaint.Header = LocalizationService.T("Gelişmiş Bakım (DriverStore / WinSxS / TRIM)", "Advanced Maintenance");
         TabExpertTools.Header = LocalizationService.T("Uzman: Öğütücü & İzleyici & Kurallar", "Expert: Shredder, Tracer & Rules");
         TabExpertTools.Visibility = App.Settings.IsExpertMode ? Visibility.Visible : Visibility.Collapsed;
+        if (!App.Settings.IsExpertMode && TabExpertTools.IsSelected && TabExpertTools.Parent is TabControl tc)
+            tc.SelectedIndex = 0;
 
         BtnJunkRec.Content = LocalizationService.T("Önerilenler", "Recommended");
         BtnJunkAll.Content = LocalizationService.T("Tümünü Seç", "Select All");

@@ -19,6 +19,8 @@ public static class IpHelperNative
     private const int TcpTableOwnerPidAll = 5;
     private const int UdpTableOwnerPid = 1;
     private const uint MibTcpStateDeleteTcb = 12;
+    private const int ErrorInsufficientBuffer = 122;
+    private const int MaxTableRetries = 3;
 
     [StructLayout(LayoutKind.Sequential)]
     private struct MibTcpRowOwnerPid
@@ -146,11 +148,11 @@ public static class IpHelperNative
             return null;
 
         uint dest = BitConverter.ToUInt32(addr.GetAddressBytes(), 0);
-        byte[] mac = new byte[6];
-        uint len = 6;
+        byte[] mac = new byte[8];
+        uint len = (uint)mac.Length;
         if (SendARP(dest, 0, mac, ref len) == 0 && len == 6)
         {
-            var formatted = string.Join(":", mac.Select(b => b.ToString("X2")));
+            var formatted = string.Join(":", mac.Take(6).Select(b => b.ToString("X2")));
             if (formatted != "00:00:00:00:00:00" && formatted != "FF:FF:FF:FF:FF:FF")
                 return formatted;
         }
@@ -164,34 +166,43 @@ public static class IpHelperNative
         GetIpNetTable(IntPtr.Zero, ref size, false);
         if (size <= 0) return map;
 
-        IntPtr buf = Marshal.AllocHGlobal(size);
-        try
+        for (int attempt = 0; attempt < MaxTableRetries; attempt++)
         {
-            if (GetIpNetTable(buf, ref size, false) != 0)
-                return map;
-
-            int count = Marshal.ReadInt32(buf);
-            IntPtr ptr = IntPtr.Add(buf, 4);
-            int rowSize = Marshal.SizeOf<MibIpNetRow>();
-
-            for (int i = 0; i < count; i++)
+            IntPtr buf = Marshal.AllocHGlobal(size);
+            try
             {
-                var row = Marshal.PtrToStructure<MibIpNetRow>(ptr);
-                ptr = IntPtr.Add(ptr, rowSize);
+                int rc = GetIpNetTable(buf, ref size, false);
+                if (rc == ErrorInsufficientBuffer && size > 0)
+                    continue;
+                if (rc != 0 || size < 4)
+                    return map;
 
-                // Type 3 = Dynamic, 4 = Static
-                if (row.PhysAddrLen != 6 || row.Type is not (3 or 4)) continue;
-                var ip = new IPAddress(BitConverter.GetBytes(row.Addr)).ToString();
-                if (ip.StartsWith("224.") || ip.StartsWith("239.") || ip.EndsWith(".255")) continue;
+                int count = Marshal.ReadInt32(buf);
+                int rowSize = Marshal.SizeOf<MibIpNetRow>();
+                if (count < 0 || 4L + (long)count * rowSize > size)
+                    return map;
 
-                var mac = string.Join(":", row.PhysAddr.Take(6).Select(b => b.ToString("X2")));
-                if (mac != "00:00:00:00:00:00" && mac != "FF:FF:FF:FF:FF:FF")
-                    map[ip] = mac;
+                IntPtr ptr = IntPtr.Add(buf, 4);
+                for (int i = 0; i < count; i++)
+                {
+                    var row = Marshal.PtrToStructure<MibIpNetRow>(ptr);
+                    ptr = IntPtr.Add(ptr, rowSize);
+
+                    // Type 3 = Dynamic, 4 = Static
+                    if (row.PhysAddrLen != 6 || row.Type is not (3 or 4)) continue;
+                    var ip = new IPAddress(BitConverter.GetBytes(row.Addr)).ToString();
+                    if (ip.StartsWith("224.") || ip.StartsWith("239.") || ip == "255.255.255.255") continue;
+
+                    var mac = string.Join(":", row.PhysAddr.Take(6).Select(b => b.ToString("X2")));
+                    if (mac != "00:00:00:00:00:00" && mac != "FF:FF:FF:FF:FF:FF")
+                        map[ip] = mac;
+                }
+                return map;
             }
-        }
-        finally
-        {
-            Marshal.FreeHGlobal(buf);
+            finally
+            {
+                Marshal.FreeHGlobal(buf);
+            }
         }
         return map;
     }
@@ -202,31 +213,40 @@ public static class IpHelperNative
         GetExtendedTcpTable(IntPtr.Zero, ref size, false, AfInet, TcpTableOwnerPidAll, 0);
         if (size <= 0) return;
 
-        IntPtr buf = Marshal.AllocHGlobal(size);
-        try
+        for (int attempt = 0; attempt < MaxTableRetries; attempt++)
         {
-            if (GetExtendedTcpTable(buf, ref size, false, AfInet, TcpTableOwnerPidAll, 0) != 0) return;
-            int count = Marshal.ReadInt32(buf);
-            IntPtr ptr = IntPtr.Add(buf, 4);
-            int rowSize = Marshal.SizeOf<MibTcpRowOwnerPid>();
-
-            for (int i = 0; i < count; i++)
+            IntPtr buf = Marshal.AllocHGlobal(size);
+            try
             {
-                var row = Marshal.PtrToStructure<MibTcpRowOwnerPid>(ptr);
-                ptr = IntPtr.Add(ptr, rowSize);
-                list.Add(new RawSocketEntry(
-                    "TCP",
-                    new IPAddress(BitConverter.GetBytes(row.LocalAddr)).ToString(),
-                    FromNetworkPort(row.LocalPort),
-                    new IPAddress(BitConverter.GetBytes(row.RemoteAddr)).ToString(),
-                    row.State == 2 ? 0 : FromNetworkPort(row.RemotePort),
-                    MapTcpState(row.State),
-                    (int)row.OwningPid));
+                uint rc = GetExtendedTcpTable(buf, ref size, false, AfInet, TcpTableOwnerPidAll, 0);
+                if (rc == ErrorInsufficientBuffer && size > 0)
+                    continue;
+                if (rc != 0 || size < 4) return;
+
+                int count = Marshal.ReadInt32(buf);
+                int rowSize = Marshal.SizeOf<MibTcpRowOwnerPid>();
+                if (count < 0 || 4L + (long)count * rowSize > size) return;
+
+                IntPtr ptr = IntPtr.Add(buf, 4);
+                for (int i = 0; i < count; i++)
+                {
+                    var row = Marshal.PtrToStructure<MibTcpRowOwnerPid>(ptr);
+                    ptr = IntPtr.Add(ptr, rowSize);
+                    list.Add(new RawSocketEntry(
+                        "TCP",
+                        new IPAddress(BitConverter.GetBytes(row.LocalAddr)).ToString(),
+                        FromNetworkPort(row.LocalPort),
+                        new IPAddress(BitConverter.GetBytes(row.RemoteAddr)).ToString(),
+                        row.State == 2 ? 0 : FromNetworkPort(row.RemotePort),
+                        MapTcpState(row.State),
+                        (int)row.OwningPid));
+                }
+                return;
             }
-        }
-        finally
-        {
-            Marshal.FreeHGlobal(buf);
+            finally
+            {
+                Marshal.FreeHGlobal(buf);
+            }
         }
     }
 
@@ -236,31 +256,40 @@ public static class IpHelperNative
         GetExtendedTcpTable(IntPtr.Zero, ref size, false, AfInet6, TcpTableOwnerPidAll, 0);
         if (size <= 0) return;
 
-        IntPtr buf = Marshal.AllocHGlobal(size);
-        try
+        for (int attempt = 0; attempt < MaxTableRetries; attempt++)
         {
-            if (GetExtendedTcpTable(buf, ref size, false, AfInet6, TcpTableOwnerPidAll, 0) != 0) return;
-            int count = Marshal.ReadInt32(buf);
-            IntPtr ptr = IntPtr.Add(buf, 4);
-            int rowSize = Marshal.SizeOf<MibTcp6RowOwnerPid>();
-
-            for (int i = 0; i < count; i++)
+            IntPtr buf = Marshal.AllocHGlobal(size);
+            try
             {
-                var row = Marshal.PtrToStructure<MibTcp6RowOwnerPid>(ptr);
-                ptr = IntPtr.Add(ptr, rowSize);
-                list.Add(new RawSocketEntry(
-                    "TCP",
-                    new IPAddress(row.LocalAddr).ToString(),
-                    FromNetworkPort(row.LocalPort),
-                    new IPAddress(row.RemoteAddr).ToString(),
-                    row.State == 2 ? 0 : FromNetworkPort(row.RemotePort),
-                    MapTcpState(row.State),
-                    (int)row.OwningPid));
+                uint rc = GetExtendedTcpTable(buf, ref size, false, AfInet6, TcpTableOwnerPidAll, 0);
+                if (rc == ErrorInsufficientBuffer && size > 0)
+                    continue;
+                if (rc != 0 || size < 4) return;
+
+                int count = Marshal.ReadInt32(buf);
+                int rowSize = Marshal.SizeOf<MibTcp6RowOwnerPid>();
+                if (count < 0 || 4L + (long)count * rowSize > size) return;
+
+                IntPtr ptr = IntPtr.Add(buf, 4);
+                for (int i = 0; i < count; i++)
+                {
+                    var row = Marshal.PtrToStructure<MibTcp6RowOwnerPid>(ptr);
+                    ptr = IntPtr.Add(ptr, rowSize);
+                    list.Add(new RawSocketEntry(
+                        "TCP",
+                        FormatIpv6(row.LocalAddr, row.LocalScopeId),
+                        FromNetworkPort(row.LocalPort),
+                        FormatIpv6(row.RemoteAddr, row.RemoteScopeId),
+                        row.State == 2 ? 0 : FromNetworkPort(row.RemotePort),
+                        MapTcpState(row.State),
+                        (int)row.OwningPid));
+                }
+                return;
             }
-        }
-        finally
-        {
-            Marshal.FreeHGlobal(buf);
+            finally
+            {
+                Marshal.FreeHGlobal(buf);
+            }
         }
     }
 
@@ -270,31 +299,40 @@ public static class IpHelperNative
         GetExtendedUdpTable(IntPtr.Zero, ref size, false, AfInet, UdpTableOwnerPid, 0);
         if (size <= 0) return;
 
-        IntPtr buf = Marshal.AllocHGlobal(size);
-        try
+        for (int attempt = 0; attempt < MaxTableRetries; attempt++)
         {
-            if (GetExtendedUdpTable(buf, ref size, false, AfInet, UdpTableOwnerPid, 0) != 0) return;
-            int count = Marshal.ReadInt32(buf);
-            IntPtr ptr = IntPtr.Add(buf, 4);
-            int rowSize = Marshal.SizeOf<MibUdpRowOwnerPid>();
-
-            for (int i = 0; i < count; i++)
+            IntPtr buf = Marshal.AllocHGlobal(size);
+            try
             {
-                var row = Marshal.PtrToStructure<MibUdpRowOwnerPid>(ptr);
-                ptr = IntPtr.Add(ptr, rowSize);
-                list.Add(new RawSocketEntry(
-                    "UDP",
-                    new IPAddress(BitConverter.GetBytes(row.LocalAddr)).ToString(),
-                    FromNetworkPort(row.LocalPort),
-                    string.Empty,
-                    0,
-                    "LISTEN",
-                    (int)row.OwningPid));
+                uint rc = GetExtendedUdpTable(buf, ref size, false, AfInet, UdpTableOwnerPid, 0);
+                if (rc == ErrorInsufficientBuffer && size > 0)
+                    continue;
+                if (rc != 0 || size < 4) return;
+
+                int count = Marshal.ReadInt32(buf);
+                int rowSize = Marshal.SizeOf<MibUdpRowOwnerPid>();
+                if (count < 0 || 4L + (long)count * rowSize > size) return;
+
+                IntPtr ptr = IntPtr.Add(buf, 4);
+                for (int i = 0; i < count; i++)
+                {
+                    var row = Marshal.PtrToStructure<MibUdpRowOwnerPid>(ptr);
+                    ptr = IntPtr.Add(ptr, rowSize);
+                    list.Add(new RawSocketEntry(
+                        "UDP",
+                        new IPAddress(BitConverter.GetBytes(row.LocalAddr)).ToString(),
+                        FromNetworkPort(row.LocalPort),
+                        string.Empty,
+                        0,
+                        "LISTEN",
+                        (int)row.OwningPid));
+                }
+                return;
             }
-        }
-        finally
-        {
-            Marshal.FreeHGlobal(buf);
+            finally
+            {
+                Marshal.FreeHGlobal(buf);
+            }
         }
     }
 
@@ -304,32 +342,49 @@ public static class IpHelperNative
         GetExtendedUdpTable(IntPtr.Zero, ref size, false, AfInet6, UdpTableOwnerPid, 0);
         if (size <= 0) return;
 
-        IntPtr buf = Marshal.AllocHGlobal(size);
-        try
+        for (int attempt = 0; attempt < MaxTableRetries; attempt++)
         {
-            if (GetExtendedUdpTable(buf, ref size, false, AfInet6, UdpTableOwnerPid, 0) != 0) return;
-            int count = Marshal.ReadInt32(buf);
-            IntPtr ptr = IntPtr.Add(buf, 4);
-            int rowSize = Marshal.SizeOf<MibUdp6RowOwnerPid>();
-
-            for (int i = 0; i < count; i++)
+            IntPtr buf = Marshal.AllocHGlobal(size);
+            try
             {
-                var row = Marshal.PtrToStructure<MibUdp6RowOwnerPid>(ptr);
-                ptr = IntPtr.Add(ptr, rowSize);
-                list.Add(new RawSocketEntry(
-                    "UDP",
-                    new IPAddress(row.LocalAddr).ToString(),
-                    FromNetworkPort(row.LocalPort),
-                    string.Empty,
-                    0,
-                    "LISTEN",
-                    (int)row.OwningPid));
+                uint rc = GetExtendedUdpTable(buf, ref size, false, AfInet6, UdpTableOwnerPid, 0);
+                if (rc == ErrorInsufficientBuffer && size > 0)
+                    continue;
+                if (rc != 0 || size < 4) return;
+
+                int count = Marshal.ReadInt32(buf);
+                int rowSize = Marshal.SizeOf<MibUdp6RowOwnerPid>();
+                if (count < 0 || 4L + (long)count * rowSize > size) return;
+
+                IntPtr ptr = IntPtr.Add(buf, 4);
+                for (int i = 0; i < count; i++)
+                {
+                    var row = Marshal.PtrToStructure<MibUdp6RowOwnerPid>(ptr);
+                    ptr = IntPtr.Add(ptr, rowSize);
+                    list.Add(new RawSocketEntry(
+                        "UDP",
+                        FormatIpv6(row.LocalAddr, row.LocalScopeId),
+                        FromNetworkPort(row.LocalPort),
+                        string.Empty,
+                        0,
+                        "LISTEN",
+                        (int)row.OwningPid));
+                }
+                return;
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(buf);
             }
         }
-        finally
-        {
-            Marshal.FreeHGlobal(buf);
-        }
+    }
+
+    private static string FormatIpv6(byte[] addrBytes, uint scopeId)
+    {
+        var ip = new IPAddress(addrBytes);
+        if (scopeId != 0 && ip.IsIPv6LinkLocal)
+            return new IPAddress(addrBytes, scopeId).ToString();
+        return ip.ToString();
     }
 
     private static int FromNetworkPort(uint port) =>

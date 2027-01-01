@@ -33,8 +33,10 @@ public sealed record StudioLogEntry(
 public static class StudioLogService
 {
     private const int MaxEntries = 1000;
+    private const int LogRetentionDays = 14;
     private static readonly object Sync = new();
     private static readonly Queue<StudioLogEntry> Buffer = new(MaxEntries);
+    private static DateTime _lastPruneDate = DateTime.MinValue;
 
     public static event Action<StudioLogEntry>? LogAdded;
 
@@ -80,12 +82,45 @@ public static class StudioLogService
     {
         try
         {
-            var path = Path.Combine(AppPaths.LogsDir, $"wincore_{DateTime.Now:yyyyMMdd}.log");
+            var logsDir = AppPaths.LogsDir;
+            var today = DateTime.Now.Date;
+            if (_lastPruneDate != today)
+            {
+                _lastPruneDate = today;
+                PruneOldLogs(logsDir, today.AddDays(-LogRetentionDays));
+            }
+
+            var path = Path.Combine(logsDir, $"wincore_{DateTime.Now:yyyyMMdd}.log");
             File.AppendAllText(path, entry.FormattedLine + Environment.NewLine, Encoding.UTF8);
         }
         catch
         {
             // Ignore file logging I/O issues
+        }
+    }
+
+    public static void PruneOldLogs(string logsDir, DateTime cutoffDate)
+    {
+        try
+        {
+            if (!Directory.Exists(logsDir)) return;
+            foreach (var file in Directory.EnumerateFiles(logsDir, "wincore_*.log"))
+            {
+                try
+                {
+                    var fi = new FileInfo(file);
+                    if (fi.LastWriteTime.Date < cutoffDate.Date)
+                        fi.Delete();
+                }
+                catch
+                {
+                    // Skip locked or inaccessible log files
+                }
+            }
+        }
+        catch
+        {
+            // Ignore directory enumeration failures
         }
     }
 }

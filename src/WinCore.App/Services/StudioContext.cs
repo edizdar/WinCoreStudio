@@ -12,6 +12,7 @@ using WinCore.Network.Native;
 using WinCore.Network.Services;
 using WinCore.Optimize.Services;
 using WinCore.Shared;
+using WinCore.Tools;
 
 namespace WinCore.App.Services;
 
@@ -54,6 +55,16 @@ public sealed class StudioContext : IDisposable
     public Win11IsoCreatorService IsoCreator { get; } = new();
     public MyAppsGitHubService MyApps { get; } = new();
     public ServicesManagerService ServicesManager { get; } = new();
+
+    // Tools Suite (v1.1.0)
+    public HealthCheckService HealthCheck { get; } = new();
+    public PrivacyHostsService PrivacyHosts { get; } = new();
+    public DiskSpaceService DiskSpace { get; } = new();
+    public ContextMenuShortcutService ContextMenuShortcuts { get; } = new();
+    public FileUtilitiesService FileUtilities { get; } = new();
+    public HardwareDeepService HardwareDeep { get; } = new();
+    public SystemManagersService SystemManagers { get; } = new();
+    public AutoMaintenanceService AutoMaintenance { get; } = new();
 
     // Shared
     public WinCore.Shared.UpdateCheckService UpdateChecker { get; } = new();

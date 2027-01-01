@@ -215,7 +215,12 @@ public partial class UninstallerView : UserControl, IStudioView
         foreach (var app in selected)
         {
             StudioLogService.Command("Uninstaller", $"Batch uninstalling {app.Name}");
-            await WinCore.Cleaner.Uninstall.UninstallExecutor.RunNativeUninstallerAsync(app, preferQuiet: true);
+            var uninstallRes = await WinCore.Cleaner.Uninstall.UninstallExecutor.RunNativeUninstallerAsync(app, preferQuiet: true);
+            if (!uninstallRes.Success)
+            {
+                StudioLogService.Warn("Uninstaller", $"Skipped leftover scan for {app.Name}: {uninstallRes.Summary}");
+                continue;
+            }
             var scan = await _main.Context.LeftoverScanner.ScanAsync(app, allApps, new ScanOptions { Depth = ScanDepth.Moderate });
             combinedLeftovers.AddRange(scan.Items);
         }

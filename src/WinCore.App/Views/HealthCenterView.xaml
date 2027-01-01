@@ -1,0 +1,101 @@
+﻿<UserControl x:Class="WinCore.App.Views.HealthCenterView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <DockPanel Grid.Row="0" Margin="0,0,0,10">
+            <Border DockPanel.Dock="Left" Width="38" Height="38" CornerRadius="10" Background="#2210B981" BorderBrush="{DynamicResource SuccessBrush}" BorderThickness="1" Margin="0,0,12,0" VerticalAlignment="Center">
+                <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE9D9;" FontSize="18" Foreground="{DynamicResource SuccessBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock x:Name="TxtTitle" Text="Sağlık &amp; Gizlilik Merkezi" FontSize="20" FontWeight="Bold"/>
+                <TextBlock x:Name="TxtSub" Text="Tek tıkla PC sağlık puanı (0–100), gizlilik izleri ve hosts telemetri engelleyici" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+            </StackPanel>
+        </DockPanel>
+
+        <TabControl Grid.Row="1">
+            <!-- Tab 1: One-Click Health Check -->
+            <TabItem x:Name="TabHealth" Header="Tek Tık Sağlık Kontrolü">
+                <Grid Margin="10">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <Border Grid.Row="0" Style="{StaticResource CardBorder}" Margin="0,0,0,10">
+                        <DockPanel>
+                            <Border DockPanel.Dock="Left" Width="88" Height="88" CornerRadius="44" Background="{DynamicResource AccentBgBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="2" Margin="0,0,16,0">
+                                <TextBlock x:Name="TxtScore" Text="--" FontSize="28" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource AccentBrush}"/>
+                            </Border>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button x:Name="BtnRunCheck" Content="Analiz Et" Style="{StaticResource PrimaryButton}" Margin="0,0,8,0" Click="BtnRunCheck_Click"/>
+                                <Button x:Name="BtnFixSelected" Content="Seçilenleri Onar" Style="{StaticResource ModernButton}" Click="BtnFixSelected_Click"/>
+                            </StackPanel>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock x:Name="TxtHealthStatus" Text="Bilgisayarınızı tek tıkla tarayıp puanlamak için Analiz Et'e tıklayın." FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                <TextBlock x:Name="TxtHealthDetail" Text="Çöp dosyalar, kayıt defteri, başlangıç yükü, güvenlik ilkeleri ve disk alanı kontrol edilir." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+
+                    <DataGrid x:Name="GridHealth" Grid.Row="1">
+                        <DataGrid.Columns>
+                            <DataGridCheckBoxColumn x:Name="ColHSel" Header="Seç" Binding="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" Width="50"/>
+                            <DataGridTextColumn x:Name="ColHCat" Header="Kategori" Binding="{Binding Category}" Width="120"/>
+                            <DataGridTextColumn x:Name="ColHTitle" Header="Kontrol" Binding="{Binding Title}" Width="1.4*"/>
+                            <DataGridTextColumn x:Name="ColHDetail" Header="Detay" Binding="{Binding Detail}" Width="1.4*"/>
+                            <DataGridTextColumn x:Name="ColHStatus" Header="Durum" Binding="{Binding Status}" Width="90"/>
+                            <DataGridTextColumn x:Name="ColHPen" Header="Puan -" Binding="{Binding ScorePenalty}" Width="75"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </TabItem>
+
+            <!-- Tab 2: Privacy Traces & Hosts Blocker -->
+            <TabItem x:Name="TabPrivacy" Header="Gizlilik İzleri &amp; Hosts">
+                <Grid Margin="10">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <DockPanel Grid.Row="0" Margin="0,0,0,8">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <Button x:Name="BtnScanTraces" Content="İzleri Tara" Style="{StaticResource PrimaryButton}" Margin="0,0,8,0" Click="BtnScanTraces_Click"/>
+                            <Button x:Name="BtnCleanTraces" Content="Seçilenleri Temizle" Style="{StaticResource DangerButton}" Click="BtnCleanTraces_Click"/>
+                        </StackPanel>
+                        <TextBlock x:Name="TxtPrivacySummary" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" Text="Son kullanılan dosyalar, Jump Lists, Explorer önbelleği ve sistem hafifletme."/>
+                    </DockPanel>
+
+                    <DataGrid x:Name="GridTraces" Grid.Row="1">
+                        <DataGrid.Columns>
+                            <DataGridCheckBoxColumn x:Name="ColPSel" Header="Seç" Binding="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" Width="50"/>
+                            <DataGridTextColumn x:Name="ColPName" Header="Kategori" Binding="{Binding Name}" Width="1.4*"/>
+                            <DataGridTextColumn x:Name="ColPDesc" Header="Açıklama" Binding="{Binding Description}" Width="1.6*"/>
+                            <DataGridTextColumn x:Name="ColPCount" Header="Dosya" Binding="{Binding FileCount}" Width="80"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+
+                    <Border Grid.Row="2" Style="{StaticResource CardBorder}" Margin="0,10,0,0">
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button x:Name="BtnHostsBlock" Content="Hosts Engelle" Style="{StaticResource PrimaryButton}" Margin="0,0,6,0" Click="BtnHostsBlock_Click"/>
+                                <Button x:Name="BtnHostsRemove" Content="Engeli Kaldır" Style="{StaticResource ModernButton}" Margin="0,0,6,0" Click="BtnHostsRemove_Click"/>
+                                <Button x:Name="BtnHostsRestore" Content="Yedeği Geri Yükle" Style="{StaticResource GhostButton}" Click="BtnHostsRestore_Click"/>
+                            </StackPanel>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock x:Name="LblHostsTitle" Text="Hosts Telemetri Engelleyici" FontWeight="Bold" FontSize="14"/>
+                                <TextBlock x:Name="TxtHostsStatus" Text="Durum kontrol ediliyor..." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0"/>
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                </Grid>
+            </TabItem>
+        </TabControl>
+    </Grid>
+</UserControl>

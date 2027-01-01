@@ -27,10 +27,10 @@
                 <WrapPanel VerticalAlignment="Center">
                     <TextBlock x:Name="LblCidr" Text="Alt Ağ (CIDR):" VerticalAlignment="Center" Margin="0,0,8,0" FontWeight="SemiBold"/>
                     <TextBox x:Name="TxtCidr" Width="160" Margin="0,0,12,0"/>
-                    <Border Background="{DynamicResource BadgeBgBrush}" CornerRadius="6" Padding="8,4" Margin="0,0,6,0">
+                    <Border Background="{DynamicResource BadgeBgBrush}" CornerRadius="6" Padding="8,4" Margin="0,0,6,0" VerticalAlignment="Center">
                         <TextBlock x:Name="TxtThisPc" Text="Bu PC: —" FontSize="11.5"/>
                     </Border>
-                    <Border Background="{DynamicResource BadgeBgBrush}" CornerRadius="6" Padding="8,4">
+                    <Border Background="{DynamicResource BadgeBgBrush}" CornerRadius="6" Padding="8,4" VerticalAlignment="Center">
                         <TextBlock x:Name="TxtGateway" Text="Ağ Geçidi: —" FontSize="11.5"/>
                     </Border>
                 </WrapPanel>

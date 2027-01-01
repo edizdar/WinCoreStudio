@@ -352,7 +352,7 @@ public sealed class AutorunService
             UseShellExecute = false,
             CreateNoWindow = true
         });
-        proc?.WaitForExit(10_000);
-        return proc?.ExitCode ?? -1;
+        if (proc == null) return -1;
+        return proc.WaitForExit(10_000) ? proc.ExitCode : -1;
     }
 }

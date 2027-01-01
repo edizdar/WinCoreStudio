@@ -1,17 +1,20 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Net.Http;
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.Win32;
 using WinCore.Optimize.Models;
 using WinCore.Shared;
 
 namespace WinCore.Optimize.Services;
 
-public sealed class TweakEngineService
+public sealed partial class TweakEngineService
 {
     private const uint WmSettingChange = 0x001A;
     private const uint SmtoAbortIfHung = 0x0002;
+    private static readonly HttpClient SharedHttp = new() { Timeout = TimeSpan.FromSeconds(60) };
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern IntPtr SendMessageTimeout(
@@ -55,26 +58,36 @@ public sealed class TweakEngineService
 
         if (tweak.Services.Count > 0)
         {
+            int checkedCount = 0;
+            int matchedCount = 0;
             foreach (var s in tweak.Services)
             {
                 var current = ReadServiceStartType(s.Name);
                 var expected = MapStartTypeToDword(s.StartupType);
-                if (current.HasValue && expected.HasValue && current.Value != expected.Value)
+                if (!current.HasValue || !expected.HasValue)
                     return false;
+
+                checkedCount++;
+                if (current.Value == expected.Value)
+                    matchedCount++;
             }
-            return true;
+            return checkedCount > 0 && matchedCount == checkedCount;
         }
 
         // Script-only well-known checks
-        return tweak.Key switch
+        if (tweak.Key == "WPFTweaksRightClickMenu")
         {
-            "WPFTweaksRightClickMenu" =>
-                Registry.CurrentUser.OpenSubKey(@"Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32") != null,
-            "WPFTweaksSvcHostSplitting" =>
-                ReadRegistryValueAsString(@"HKLM:\SYSTEM\CurrentControlSet\Control", "SvcHostSplitThresholdInKB") is string sv &&
-                long.TryParse(sv, out var kb) && kb > 4_000_000,
-            _ => false
-        };
+            using var k = Registry.CurrentUser.OpenSubKey(@"Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32");
+            return k != null;
+        }
+
+        if (tweak.Key == "WPFTweaksSvcHostSplitting")
+        {
+            return ReadRegistryValueAsString(@"HKLM:\SYSTEM\CurrentControlSet\Control", "SvcHostSplitThresholdInKB") is string sv &&
+                   uint.TryParse(sv, out var kb) && kb > 4_000_000;
+        }
+
+        return false;
     }
 
     public async Task<(int Succeeded, int Failed)> ApplyTweaksAsync(
@@ -91,7 +104,7 @@ public sealed class TweakEngineService
         foreach (var tweak in ordered)
         {
             ct.ThrowIfCancellationRequested();
-            progress?.Report($"[Apply] {tweak.Content}...");
+            progress?.Report(LocalizationService.Format("[Uygula] {0}...", "[Apply] {0}...", tweak.Content));
             StudioLogService.Command("Optimize", $"Applying tweak: {tweak.Key} ({tweak.Content})");
             bool success = await ExecuteSingleTweakAsync(tweak, undo: false, progress, ct).ConfigureAwait(false);
             if (success)
@@ -115,7 +128,7 @@ public sealed class TweakEngineService
         foreach (var tweak in selectedTweaks)
         {
             ct.ThrowIfCancellationRequested();
-            progress?.Report($"[Undo] {tweak.Content}...");
+            progress?.Report(LocalizationService.Format("[Geri Al] {0}...", "[Undo] {0}...", tweak.Content));
             StudioLogService.Command("Optimize", $"Undoing tweak: {tweak.Key} ({tweak.Content})");
             bool success = await ExecuteSingleTweakAsync(tweak, undo: true, progress, ct).ConfigureAwait(false);
             if (success)
@@ -199,22 +212,166 @@ public sealed class TweakEngineService
 
     public async Task<(bool Success, string Message)> LaunchOosu10Async(IProgress<string>? progress = null, CancellationToken ct = default)
     {
+        var dest = Path.Combine(AppPaths.ToolsCacheDir, "OOSU10.exe");
+        var temp = dest + ".tmp";
         try
         {
-            var dest = Path.Combine(AppPaths.ToolsCacheDir, "OOSU10.exe");
+            Directory.CreateDirectory(AppPaths.ToolsCacheDir);
             if (!File.Exists(dest))
             {
                 progress?.Report(LocalizationService.T("O&O ShutUp10++ indiriliyor...", "Downloading O&O ShutUp10++..."));
-                using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
-                var bytes = await http.GetByteArrayAsync("https://dl5.oo-software.com/files/ooshutup10/OOSU10.exe", ct).ConfigureAwait(false);
-                await File.WriteAllBytesAsync(dest, bytes, ct).ConfigureAwait(false);
+                var bytes = await SharedHttp.GetByteArrayAsync("https://dl5.oo-software.com/files/ooshutup10/OOSU10.exe", ct).ConfigureAwait(false);
+                await File.WriteAllBytesAsync(temp, bytes, ct).ConfigureAwait(false);
+
+                progress?.Report(LocalizationService.T("Authenticode dijital imzası doğrulanıyor...", "Verifying Authenticode digital signature..."));
+                var (sigOk, sigMsg) = await VerifyAuthenticodeSignatureAsync(temp, "O&O Software", ct).ConfigureAwait(false);
+                if (!sigOk)
+                {
+                    TryDeleteFile(temp);
+                    StudioLogService.Warn("Optimize", $"OOSU10 signature check failed: {sigMsg}");
+                    return (false, LocalizationService.Format(
+                        "O&O ShutUp10++ imza doğrulaması başarısız oldu, çalıştırılmadı: {0}",
+                        "O&O ShutUp10++ signature verification failed, execution blocked: {0}",
+                        sigMsg));
+                }
+
+                File.Move(temp, dest, overwrite: true);
             }
+            else
+            {
+                var (sigOk, sigMsg) = await VerifyAuthenticodeSignatureAsync(dest, "O&O Software", ct).ConfigureAwait(false);
+                if (!sigOk)
+                {
+                    TryDeleteFile(dest);
+                    StudioLogService.Warn("Optimize", $"Cached OOSU10 signature check failed: {sigMsg}");
+                    return (false, LocalizationService.Format(
+                        "Önbellekteki O&O ShutUp10++ imza doğrulaması başarısız oldu ve silindi: {0}",
+                        "Cached O&O ShutUp10++ signature verification failed and was removed: {0}",
+                        sigMsg));
+                }
+            }
+
             Process.Start(new ProcessStartInfo(dest) { UseShellExecute = true });
             return (true, LocalizationService.T("O&O ShutUp10++ başlatıldı.", "O&O ShutUp10++ launched."));
         }
         catch (Exception ex)
         {
+            TryDeleteFile(temp);
+            StudioLogService.Warn("Optimize", $"LaunchOosu10Async failed: {ex.Message}");
             return (false, ex.Message);
+        }
+    }
+
+    public static async Task<(bool Valid, string Detail)> VerifyAuthenticodeSignatureAsync(
+        string filePath, string? expectedPublisherSubstring, CancellationToken ct = default)
+    {
+        if (!File.Exists(filePath))
+            return (false, LocalizationService.T("Dosya bulunamadı.", "File not found."));
+
+        var safePath = filePath.Replace("'", "''");
+        var script = $$"""
+            $sig = Get-AuthenticodeSignature -LiteralPath '{{safePath}}' -ErrorAction Stop
+            [pscustomobject]@{
+                Status = "$($sig.Status)"
+                Subject = if ($sig.SignerCertificate) { "$($sig.SignerCertificate.Subject)" } else { '' }
+                StatusMessage = "$($sig.StatusMessage)"
+            } | ConvertTo-Json -Compress
+            """;
+
+        var res = await PowerShellRunner.RunScriptAsync(script, 20_000, null, ct).ConfigureAwait(false);
+        if (!res.Success || string.IsNullOrWhiteSpace(res.StandardOutput))
+            return (false, string.IsNullOrWhiteSpace(res.StandardError)
+                ? LocalizationService.T("İmza durumu okunamadı.", "Could not read signature status.")
+                : res.StandardError.Trim());
+
+        try
+        {
+            var idx = res.StandardOutput.IndexOf('{');
+            if (idx < 0) return (false, LocalizationService.T("İmza yanıtı geçersiz.", "Invalid signature response."));
+            using var doc = JsonDocument.Parse(res.StandardOutput[idx..]);
+            var root = doc.RootElement;
+            var status = root.TryGetProperty("Status", out var st) ? st.GetString() ?? "" : "";
+            var subject = root.TryGetProperty("Subject", out var sb) ? sb.GetString() ?? "" : "";
+            var message = root.TryGetProperty("StatusMessage", out var sm) ? sm.GetString() ?? "" : "";
+
+            if (!status.Equals("Valid", StringComparison.OrdinalIgnoreCase))
+                return (false, $"{status}: {message}");
+
+            if (!string.IsNullOrWhiteSpace(expectedPublisherSubstring) &&
+                !subject.Contains(expectedPublisherSubstring, StringComparison.OrdinalIgnoreCase))
+            {
+                return (false, LocalizationService.Format(
+                    "Beklenmeyen yayıncı: {0}", "Unexpected publisher: {0}", subject));
+            }
+
+            return (true, subject);
+        }
+        catch (Exception ex)
+        {
+            return (false, ex.Message);
+        }
+    }
+
+    public static bool IsValidServiceName(string? serviceName) =>
+        !string.IsNullOrWhiteSpace(serviceName) && ValidServiceNameRegex().IsMatch(serviceName.Trim());
+
+    public static bool TryParseDwordValue(string raw, out int result)
+    {
+        result = 0;
+        if (string.IsNullOrWhiteSpace(raw)) return false;
+        var s = raw.Trim();
+        if (s.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
+        {
+            if (uint.TryParse(s[2..], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var uHex))
+            {
+                result = unchecked((int)uHex);
+                return true;
+            }
+            return false;
+        }
+        if (uint.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out var uVal))
+        {
+            result = unchecked((int)uVal);
+            return true;
+        }
+        return int.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out result);
+    }
+
+    public static bool TryParseBinaryValue(string raw, out byte[] bytes)
+    {
+        bytes = [];
+        if (string.IsNullOrWhiteSpace(raw)) return true;
+        var s = raw.Trim();
+        if (s.Contains(',') || s.Contains('-') || s.Contains(' '))
+        {
+            var tokens = s.Split([',', '-', ' ', '\t'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            var list = new List<byte>(tokens.Length);
+            foreach (var tok in tokens)
+            {
+                var clean = tok.StartsWith("0x", StringComparison.OrdinalIgnoreCase) ? tok[2..] : tok;
+                if (byte.TryParse(clean, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var hb))
+                    list.Add(hb);
+                else if (byte.TryParse(tok, NumberStyles.Integer, CultureInfo.InvariantCulture, out var db))
+                    list.Add(db);
+                else
+                    return false;
+            }
+            bytes = list.ToArray();
+            return true;
+        }
+
+        if (s.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
+            s = s[2..];
+        if (s.Length % 2 != 0)
+            return false;
+        try
+        {
+            bytes = Convert.FromHexString(s);
+            return true;
+        }
+        catch
+        {
+            return false;
         }
     }
 
@@ -246,9 +403,10 @@ public sealed class TweakEngineService
         {
             if (string.IsNullOrWhiteSpace(script)) continue;
             var res = await PowerShellRunner.RunScriptAsync(script, 90_000, progress, ct).ConfigureAwait(false);
-            if (!res.Success && !string.IsNullOrWhiteSpace(res.StandardError))
+            if (!res.Success)
             {
-                StudioLogService.Warn("Optimize", $"Script warning ({tweak.Key}): {res.StandardError}");
+                allOk = false;
+                StudioLogService.Warn("Optimize", $"Script failed ({tweak.Key}): {res.StandardError}");
             }
         }
 
@@ -277,10 +435,17 @@ public sealed class TweakEngineService
         {
             using var key = hive.OpenSubKey(sub, writable: false);
             var val = key?.GetValue(name);
-            return val?.ToString();
+            return val switch
+            {
+                null => null,
+                string[] multi => string.Join("\n", multi),
+                byte[] bin => Convert.ToHexString(bin),
+                _ => val.ToString()
+            };
         }
-        catch
+        catch (Exception ex)
         {
+            StudioLogService.Warn("Optimize", $"Registry read failed ({path}\\{name}): {ex.Message}");
             return null;
         }
     }
@@ -305,10 +470,24 @@ public sealed class TweakEngineService
             switch (type.ToLowerInvariant())
             {
                 case "dword":
-                    writable.SetValue(name, int.TryParse(value, out var dw) ? dw : 0, RegistryValueKind.DWord);
+                    writable.SetValue(name, TryParseDwordValue(value, out var dw) ? dw : 0, RegistryValueKind.DWord);
                     break;
                 case "qword":
-                    writable.SetValue(name, long.TryParse(value, out var qw) ? qw : 0L, RegistryValueKind.QWord);
+                    long qw = 0;
+                    var s = value.Trim();
+                    if (s.StartsWith("0x", StringComparison.OrdinalIgnoreCase) &&
+                        ulong.TryParse(s[2..], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var uqHex))
+                        qw = unchecked((long)uqHex);
+                    else if (ulong.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out var uqVal))
+                        qw = unchecked((long)uqVal);
+                    else if (long.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out var lVal))
+                        qw = lVal;
+                    writable.SetValue(name, qw, RegistryValueKind.QWord);
+                    break;
+                case "binary":
+                    if (!TryParseBinaryValue(value, out var bytes))
+                        return false;
+                    writable.SetValue(name, bytes, RegistryValueKind.Binary);
                     break;
                 case "expandstring":
                     writable.SetValue(name, value, RegistryValueKind.ExpandString);
@@ -322,26 +501,31 @@ public sealed class TweakEngineService
             }
             return true;
         }
-        catch
+        catch (Exception ex)
         {
+            StudioLogService.Warn("Optimize", $"Registry write failed ({path}\\{name}): {ex.Message}");
             return false;
         }
     }
 
     private static int? ReadServiceStartType(string serviceName)
     {
+        if (!IsValidServiceName(serviceName)) return null;
         try
         {
             using var key = Registry.LocalMachine.OpenSubKey($@"SYSTEM\CurrentControlSet\Services\{serviceName}", false);
             if (key?.GetValue("Start") is int startVal) return startVal;
         }
-        catch { }
+        catch (Exception ex)
+        {
+            StudioLogService.Warn("Optimize", $"Service Start read failed ({serviceName}): {ex.Message}");
+        }
         return null;
     }
 
     private static int? MapStartTypeToDword(string? type) => type?.ToLowerInvariant() switch
     {
-        "automatic" or "auto" or "automaticdelayedstart" => 2,
+        "automatic" or "auto" or "automaticdelayedstart" or "delayed-auto" => 2,
         "manual" or "demand" => 3,
         "disabled" => 4,
         _ => null
@@ -350,19 +534,53 @@ public sealed class TweakEngineService
     private static async Task<bool> SetServiceStartTypeSafeAsync(
         string serviceName, string targetType, string expectedCurrent, CancellationToken ct)
     {
+        if (!IsValidServiceName(serviceName))
+        {
+            StudioLogService.Warn("Optimize", $"Rejected invalid service name: '{serviceName}'");
+            return false;
+        }
+
         var scStart = targetType.ToLowerInvariant() switch
         {
             "automatic" or "auto" => "auto",
-            "automaticdelayedstart" => "delayed-auto",
-            "manual" => "demand",
+            "automaticdelayedstart" or "delayed-auto" => "delayed-auto",
+            "manual" or "demand" => "demand",
             "disabled" => "disabled",
             _ => string.Empty
         };
         if (string.IsNullOrEmpty(scStart)) return true;
 
+        var current = ReadServiceStartType(serviceName);
+        if (!current.HasValue)
+            return true; // Service does not exist on this edition
+
+        var targetDword = MapStartTypeToDword(scStart);
+        var expectedDword = MapStartTypeToDword(expectedCurrent);
+
+        if (targetDword.HasValue && current.Value == targetDword.Value)
+            return true;
+
+        if (expectedDword.HasValue && current.Value != expectedDword.Value)
+        {
+            StudioLogService.Warn("Optimize",
+                $"Service '{serviceName}' current Start={current.Value} differs from expected={expectedDword.Value}; applying target='{scStart}'.");
+        }
+
         var res = await ProcessRunner.RunAsync("sc.exe", $"config \"{serviceName}\" start= {scStart}", 10_000, null, null, ct)
             .ConfigureAwait(false);
         return res.ExitCode is 0 or 1060; // 1060 = service does not exist on this edition
+    }
+
+    private static void TryDeleteFile(string path)
+    {
+        try
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+        catch (Exception ex)
+        {
+            StudioLogService.Warn("Optimize", $"Temp file cleanup failed ({path}): {ex.Message}");
+        }
     }
 
     public static void BroadcastSettingChange()
@@ -372,6 +590,12 @@ public sealed class TweakEngineService
             SendMessageTimeout(new IntPtr(0xFFFF), WmSettingChange, UIntPtr.Zero, "ImmersiveColorSet",
                 SmtoAbortIfHung, 100, out _);
         }
-        catch { }
+        catch (Exception ex)
+        {
+            StudioLogService.Warn("Optimize", $"WM_SETTINGCHANGE broadcast warning: {ex.Message}");
+        }
     }
+
+    [GeneratedRegex(@"^[A-Za-z0-9._-]+$")]
+    private static partial Regex ValidServiceNameRegex();
 }

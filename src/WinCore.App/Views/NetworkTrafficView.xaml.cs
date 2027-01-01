@@ -62,23 +62,37 @@ public partial class NetworkTrafficView : UserControl, IStudioView
         if (!_paused && !_pollTimer.IsEnabled) _pollTimer.Start();
     }
 
+    private bool _isPolling;
+
     private async Task PollSnapshotAsync()
     {
-        if (_paused) return;
-        var snap = await Task.Run(() => _main.Context.TrafficMonitor.CaptureSnapshot());
-        _latestSnapshot = snap;
+        if (_paused || _isPolling) return;
+        _isPolling = true;
+        try
+        {
+            var snap = await Task.Run(() => _main.Context.TrafficMonitor.CaptureSnapshot());
+            _latestSnapshot = snap;
 
-        ValDown.Text = ByteFormatter.FormatSpeed(snap.DownloadBps);
-        ValUp.Text = ByteFormatter.FormatSpeed(snap.UploadBps);
-        ValTotDown.Text = $"{LocalizationService.T("Toplam", "Total")}: {ByteFormatter.FormatBytes(snap.TotalReceived)}";
-        ValTotUp.Text = $"{LocalizationService.T("Toplam", "Total")}: {ByteFormatter.FormatBytes(snap.TotalSent)}";
-        ValInet.Text = snap.InternetConnections.ToString();
-        ValEst.Text = $"{LocalizationService.T("Kurulu", "Established")}: {snap.EstablishedConnections} · {LocalizationService.T("Toplam", "Total")}: {snap.TotalConnections}";
-        ValApps.Text = snap.Apps.Count.ToString();
-        ValLanListen.Text = $"LAN: {snap.LanConnections} · {LocalizationService.T("Dinlenen", "Listening")}: {snap.ListeningConnections}";
+            ValDown.Text = ByteFormatter.FormatSpeed(snap.DownloadBps);
+            ValUp.Text = ByteFormatter.FormatSpeed(snap.UploadBps);
+            ValTotDown.Text = $"{LocalizationService.T("Toplam", "Total")}: {ByteFormatter.FormatBytes(snap.TotalReceived)}";
+            ValTotUp.Text = $"{LocalizationService.T("Toplam", "Total")}: {ByteFormatter.FormatBytes(snap.TotalSent)}";
+            ValInet.Text = snap.InternetConnections.ToString();
+            ValEst.Text = $"{LocalizationService.T("Kurulu", "Established")}: {snap.EstablishedConnections} · {LocalizationService.T("Toplam", "Total")}: {snap.TotalConnections}";
+            ValApps.Text = snap.Apps.Count.ToString();
+            ValLanListen.Text = $"LAN: {snap.LanConnections} · {LocalizationService.T("Dinlenen", "Listening")}: {snap.ListeningConnections}";
 
-        ChartBandwidth.UpdateSamples(snap.History);
-        RenderFilteredTables();
+            ChartBandwidth.UpdateSamples(snap.History);
+            RenderFilteredTables();
+        }
+        catch (Exception ex)
+        {
+            StudioLogService.Warn("Network", $"Poll failed: {ex.Message}");
+        }
+        finally
+        {
+            _isPolling = false;
+        }
     }
 
     private void RenderFilteredTables()

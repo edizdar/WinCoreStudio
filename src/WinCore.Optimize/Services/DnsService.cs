@@ -30,30 +30,43 @@ public sealed class DnsService
         await Task.WhenAll(tasks).ConfigureAwait(false);
     }
 
+    private static string PsEscape(string? value) => (value ?? string.Empty).Replace("'", "''");
+
     public async Task<ProcessExecutionResult> ApplyDnsAsync(
         DnsProviderInfo provider, IProgress<string>? progress = null, CancellationToken ct = default)
     {
+        var p1 = PsEscape(provider.Primary);
+        var p2 = PsEscape(provider.Secondary);
+        var p6_1 = PsEscape(provider.Primary6);
+        var p6_2 = PsEscape(provider.Secondary6);
+        var doh = PsEscape(provider.DohTemplate);
+        var name = PsEscape(provider.DisplayName);
+
         var v4 = string.IsNullOrWhiteSpace(provider.Secondary)
-            ? $"'{provider.Primary}'"
-            : $"'{provider.Primary}','{provider.Secondary}'";
+            ? $"'{p1}'"
+            : $"'{p1}','{p2}'";
+
+        var v6Addrs = string.IsNullOrWhiteSpace(provider.Secondary6)
+            ? $"'{p6_1}'"
+            : $"'{p6_1}','{p6_2}'";
 
         var v6Block = !string.IsNullOrWhiteSpace(provider.Primary6)
-            ? $"try {{ Set-DnsClientServerAddress -InterfaceIndex $a.ifIndex -ServerAddresses @('{provider.Primary6}','{provider.Secondary6}') -ErrorAction Stop }} catch {{}}"
+            ? $"try {{ Set-DnsClientServerAddress -InterfaceIndex $a.ifIndex -ServerAddresses @({v6Addrs}) -ErrorAction Stop }} catch {{}}"
             : "";
 
         var dohBlock = !string.IsNullOrWhiteSpace(provider.DohTemplate)
-            ? $"if (Get-Command Add-DnsClientDohServerAddress -ErrorAction SilentlyContinue) {{ try {{ Add-DnsClientDohServerAddress -ServerAddress '{provider.Primary}' -DohTemplate '{provider.DohTemplate}' -AllowFallbackToUdp $false -AutoUpgrade $true -ErrorAction SilentlyContinue }} catch {{}} }}"
+            ? $"if (Get-Command Add-DnsClientDohServerAddress -ErrorAction SilentlyContinue) {{ try {{ Add-DnsClientDohServerAddress -ServerAddress '{p1}' -DohTemplate '{doh}' -AllowFallbackToUdp $false -AutoUpgrade $true -ErrorAction SilentlyContinue }} catch {{}} }}"
             : "";
 
         var script = $$"""
             $adapters = Get-NetAdapter | Where-Object { $_.Status -eq 'Up' }
             foreach ($a in $adapters) {
-                Set-DnsClientServerAddress -InterfaceIndex $a.ifIndex -ServerAddresses @({{v4}}) -ErrorAction SilentlyContinue
+                Set-DnsClientServerAddress -InterfaceIndex $a.ifIndex -ServerAddresses @({{v4}}) -ErrorAction Stop
                 {{v6Block}}
             }
             {{dohBlock}}
             ipconfig /flushdns | Out-Null
-            Write-Output "DNS applied: {{provider.DisplayName}} ({{provider.Primary}})"
+            Write-Output ('DNS applied: ' + '{{name}}' + ' (' + '{{p1}}' + ')')
             """;
 
         StudioLogService.Command("DNS", $"Applying DNS: {provider.DisplayName}");

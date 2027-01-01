@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
     <IsPackable>false</IsPackable>
@@ -15,6 +15,7 @@
     <ProjectReference Include="..\..\src\WinCore.Features\WinCore.Features.csproj" />
     <ProjectReference Include="..\..\src\WinCore.Network\WinCore.Network.csproj" />
     <ProjectReference Include="..\..\src\WinCore.Optimize\WinCore.Optimize.csproj" />
+    <ProjectReference Include="..\..\src\WinCore.Tools\WinCore.Tools.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Reference Include="Albacore.ViVe">
@@ -23,3 +24,4 @@
     </Reference>
   </ItemGroup>
 </Project>
+

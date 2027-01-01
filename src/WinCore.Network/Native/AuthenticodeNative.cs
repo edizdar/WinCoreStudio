@@ -57,6 +57,7 @@ public static class AuthenticodeNative
         public IntPtr CalculatedFileHash;
         public uint CalculatedFileHashSize;
         public IntPtr CatalogContext;
+        public IntPtr CatAdmin;
     }
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
@@ -101,7 +102,7 @@ public static class AuthenticodeNative
 
     [DllImport("wintrust.dll", SetLastError = true)]
     private static extern IntPtr CryptCATAdminEnumCatalogFromHash(
-        IntPtr hCatAdmin, byte[] pbHash, uint cbHash, uint dwFlags, IntPtr phPrevCatInfo);
+        IntPtr hCatAdmin, byte[] pbHash, uint cbHash, uint dwFlags, ref IntPtr phPrevCatInfo);
 
     [DllImport("wintrust.dll", SetLastError = true)]
     private static extern bool CryptCATAdminReleaseCatalogContext(IntPtr hCatAdmin, IntPtr hCatInfo, uint dwFlags);
@@ -111,7 +112,7 @@ public static class AuthenticodeNative
 
     public static PublisherInfo Inspect(string? filePath, string? processName = null, int pid = -1)
     {
-        if (pid is 0 or 4 || (!string.IsNullOrWhiteSpace(processName) && KnownSystemExecutables.Contains(processName) && string.IsNullOrWhiteSpace(filePath)))
+        if (pid is 0 or 4)
         {
             return new PublisherInfo
             {
@@ -238,6 +239,7 @@ public static class AuthenticodeNative
         }
         finally
         {
+            Marshal.DestroyStructure<WinTrustFileInfo>(fileInfoPtr);
             Marshal.FreeHGlobal(fileInfoPtr);
         }
     }
@@ -260,47 +262,62 @@ public static class AuthenticodeNative
             if (!CryptCATAdminCalcHashFromFileHandle2(hCatAdmin, fs.SafeFileHandle, ref hashSize, hash, 0))
                 return (false, null);
 
-            hCatInfo = CryptCATAdminEnumCatalogFromHash(hCatAdmin, hash, hashSize, 0, IntPtr.Zero);
-            if (hCatInfo == IntPtr.Zero) return (false, null);
-
-            var catInfo = new CatalogInfo { StructSize = (uint)Marshal.SizeOf<CatalogInfo>() };
-            if (!CryptCATCatalogInfoFromContext(hCatInfo, ref catInfo, 0))
-                return (false, null);
-
             var memberTag = Convert.ToHexString(hash);
-            var wtc = new WinTrustCatalogInfo
+            IntPtr hPrevCatInfo = IntPtr.Zero;
+            while (true)
             {
-                StructSize = (uint)Marshal.SizeOf<WinTrustCatalogInfo>(),
-                CatalogFilePath = catInfo.CatalogFile,
-                MemberTag = memberTag,
-                MemberFilePath = filePath,
-                MemberFile = fs.SafeFileHandle.DangerousGetHandle()
-            };
-
-            IntPtr wtcPtr = Marshal.AllocHGlobal(Marshal.SizeOf<WinTrustCatalogInfo>());
-            try
-            {
-                Marshal.StructureToPtr(wtc, wtcPtr, false);
-                var data = new WinTrustData
+                hCatInfo = CryptCATAdminEnumCatalogFromHash(hCatAdmin, hash, hashSize, 0, ref hPrevCatInfo);
+                if (hCatInfo == IntPtr.Zero)
                 {
-                    StructSize = (uint)Marshal.SizeOf<WinTrustData>(),
-                    UIChoice = WtdUiNone,
-                    RevocationChecks = WtdRevocationNone,
-                    UnionChoice = WtdChoiceCatalog,
-                    InfoPtr = wtcPtr,
-                    StateAction = WtdStateActionVerify,
-                    ProvFlags = WtdCacheOnlyUrlRetrieval
+                    hPrevCatInfo = IntPtr.Zero;
+                    break;
+                }
+
+                // CryptCATAdminEnumCatalogFromHash automatically releases the previous handle passed in phPrevCatInfo
+                hPrevCatInfo = hCatInfo;
+
+                var catInfo = new CatalogInfo { StructSize = (uint)Marshal.SizeOf<CatalogInfo>() };
+                if (!CryptCATCatalogInfoFromContext(hCatInfo, ref catInfo, 0))
+                    continue;
+
+                var wtc = new WinTrustCatalogInfo
+                {
+                    StructSize = (uint)Marshal.SizeOf<WinTrustCatalogInfo>(),
+                    CatalogFilePath = catInfo.CatalogFile,
+                    MemberTag = memberTag,
+                    MemberFilePath = filePath,
+                    MemberFile = fs.SafeFileHandle.DangerousGetHandle()
                 };
-                var action = ActionGenericVerifyV2;
-                int rc = WinVerifyTrust(IntPtr.Zero, ref action, ref data);
-                data.StateAction = WtdStateActionClose;
-                WinVerifyTrust(IntPtr.Zero, ref action, ref data);
-                return (rc == 0, catInfo.CatalogFile);
+
+                IntPtr wtcPtr = Marshal.AllocHGlobal(Marshal.SizeOf<WinTrustCatalogInfo>());
+                try
+                {
+                    Marshal.StructureToPtr(wtc, wtcPtr, false);
+                    var data = new WinTrustData
+                    {
+                        StructSize = (uint)Marshal.SizeOf<WinTrustData>(),
+                        UIChoice = WtdUiNone,
+                        RevocationChecks = WtdRevocationNone,
+                        UnionChoice = WtdChoiceCatalog,
+                        InfoPtr = wtcPtr,
+                        StateAction = WtdStateActionVerify,
+                        ProvFlags = WtdCacheOnlyUrlRetrieval
+                    };
+                    var action = ActionGenericVerifyV2;
+                    int rc = WinVerifyTrust(IntPtr.Zero, ref action, ref data);
+                    data.StateAction = WtdStateActionClose;
+                    WinVerifyTrust(IntPtr.Zero, ref action, ref data);
+                    if (rc == 0)
+                        return (true, catInfo.CatalogFile);
+                }
+                finally
+                {
+                    Marshal.DestroyStructure<WinTrustCatalogInfo>(wtcPtr);
+                    Marshal.FreeHGlobal(wtcPtr);
+                }
             }
-            finally
-            {
-                Marshal.FreeHGlobal(wtcPtr);
-            }
+
+            return (false, null);
         }
         catch
         {

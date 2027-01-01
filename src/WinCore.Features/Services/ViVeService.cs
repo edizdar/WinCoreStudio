@@ -505,16 +505,8 @@ public class ViVeService
                 };
             }
 
-            if (replaceExisting)
-            {
-                var resetRes = FullReset(storeMode);
-                if (!resetRes.Success) return resetRes;
-            }
-
             var targetStores = ResolveStores(storeMode).ToHashSet();
-            int lastStatus = 0;
-            var sb = new StringBuilder();
-
+            var prepared = new List<(RTL_FEATURE_CONFIGURATION_TYPE Store, RTL_FEATURE_CONFIGURATION_UPDATE[] Updates)>();
             foreach (var store in targetStores)
             {
                 var filtered = FilterBackupEntriesForStore(entries, store, storeMode);
@@ -540,8 +532,33 @@ public class ViVeService
                     })
                     .ToArray();
 
-                if (updates.Length == 0) continue;
+                if (updates.Length > 0)
+                    prepared.Add((store, updates));
+            }
 
+            if (prepared.Count == 0)
+            {
+                return new CommandResult
+                {
+                    CommandLine = $"ImportBackup({Path.GetFileName(filePath)})",
+                    ExitCode = -1,
+                    StandardError = LocalizationService.T(
+                        "Yedek dosyasında hedef depolar için uygulanabilir geçerli özellik kaydı bulunamadı.",
+                        "No applicable feature entries for the target stores were found in the backup file.")
+                };
+            }
+
+            if (replaceExisting)
+            {
+                var resetRes = FullReset(storeMode);
+                if (!resetRes.Success) return resetRes;
+            }
+
+            int lastStatus = 0;
+            var sb = new StringBuilder();
+
+            foreach (var (store, updates) in prepared)
+            {
                 int status = FeatureManager.SetFeatureConfigurations(updates, store);
                 if (status != 0) lastStatus = status;
                 else if (store == RTL_FEATURE_CONFIGURATION_TYPE.Boot) TryMarkBootPending();

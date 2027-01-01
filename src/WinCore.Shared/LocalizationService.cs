@@ -4,7 +4,7 @@ namespace WinCore.Shared;
 
 public static class LocalizationService
 {
-    private static string _configuredLanguage = "Auto";
+    private static volatile string _configuredLanguage = "Auto";
 
     public static event Action? LanguageChanged;
 

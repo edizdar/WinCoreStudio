@@ -6,6 +6,11 @@ namespace WinCore.Cleaner.Scanning;
 
 public sealed class RuleRepository
 {
+    private readonly object _cacheLock = new();
+    private IReadOnlyList<CommunityRule>? _cachedRules;
+    private DateTime _cachedDirWriteUtc = DateTime.MinValue;
+    private int _cachedFileCount = -1;
+
     public string RulesDirectory { get; }
 
     public RuleRepository(string? rulesDirectory = null)
@@ -36,10 +41,38 @@ public sealed class RuleRepository
 
     public IReadOnlyList<CommunityRule> LoadAllRules()
     {
-        var rules = new List<CommunityRule>();
-        if (!Directory.Exists(RulesDirectory)) return rules;
+        if (!Directory.Exists(RulesDirectory))
+        {
+            lock (_cacheLock)
+            {
+                _cachedRules = [];
+                _cachedFileCount = 0;
+                _cachedDirWriteUtc = DateTime.MinValue;
+            }
+            return [];
+        }
 
-        foreach (string file in Directory.EnumerateFiles(RulesDirectory, "*.json"))
+        string[] files;
+        DateTime dirWriteUtc;
+        try
+        {
+            dirWriteUtc = Directory.GetLastWriteTimeUtc(RulesDirectory);
+            files = Directory.GetFiles(RulesDirectory, "*.json");
+        }
+        catch (Exception ex)
+        {
+            StudioLogService.Warn("RuleRepository", $"Failed to enumerate rules in {RulesDirectory}: {ex.Message}");
+            return [];
+        }
+
+        lock (_cacheLock)
+        {
+            if (_cachedRules != null && _cachedFileCount == files.Length && _cachedDirWriteUtc == dirWriteUtc)
+                return _cachedRules;
+        }
+
+        var rules = new List<CommunityRule>();
+        foreach (string file in files)
         {
             string fileName = Path.GetFileName(file);
             if (fileName.Equals("schema.json", StringComparison.OrdinalIgnoreCase)) continue;
@@ -53,13 +86,21 @@ public sealed class RuleRepository
                     rules.Add(rule);
                 }
             }
-            catch
+            catch (Exception ex)
             {
-                // Skip malformed rule files gracefully
+                StudioLogService.Warn("RuleRepository", $"Malformed rule file skipped ({fileName}): {ex.Message}");
             }
         }
 
-        return rules.OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase).ToList();
+        var ordered = rules.OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase).ToList();
+        lock (_cacheLock)
+        {
+            _cachedRules = ordered;
+            _cachedFileCount = files.Length;
+            _cachedDirWriteUtc = dirWriteUtc;
+        }
+
+        return ordered;
     }
 
     public IReadOnlyList<CommunityRule> FindMatchingRules(InstalledApp app)

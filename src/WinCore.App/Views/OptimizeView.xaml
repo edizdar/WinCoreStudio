@@ -17,22 +17,22 @@
             <TabItem x:Name="TabBoost" Header="Performans &amp; Oyun Boost">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,10,0,0">
                     <StackPanel Margin="0,0,6,10">
-                        <!-- Quick Action Strip -->
+                        <!-- Quick Action Strip (2 clean rows using WrapPanel — zero overlap at any width) -->
                         <Border Style="{StaticResource CardBorder}" Margin="0,0,0,12">
-                            <DockPanel>
-                                <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
-                                    <Button x:Name="BtnCleanRam" Content="Anlık RAM Temizle" Style="{StaticResource SuccessButton}" Margin="0,0,8,0" Click="BtnCleanRam_Click"/>
-                                    <Button x:Name="BtnResetGpu" Content="GPU Sürücüsünü Yenile" Style="{StaticResource ModernButton}" Margin="0,0,8,0" Click="BtnResetGpu_Click"/>
-                                    <Button x:Name="BtnRestartExplorer" Content="Explorer Yenile" Style="{StaticResource ModernButton}" Margin="0,0,8,0" Click="BtnRestartExplorer_Click"/>
-                                    <Button x:Name="BtnFlushDns" Content="DNS Temizle" Style="{StaticResource ModernButton}" Click="BtnFlushDns_Click"/>
+                            <StackPanel>
+                                <WrapPanel Margin="0,0,0,8" VerticalAlignment="Center">
+                                    <TextBlock x:Name="LblPowerPlan" Text="Güç Planı:" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,8,4"/>
+                                    <ComboBox x:Name="CmbPowerPlan" Width="250" DisplayMemberPath="Display" Margin="0,0,8,4"/>
+                                    <Button x:Name="BtnApplyPowerPlan" Content="Uygula" Style="{StaticResource PrimaryButton}" Margin="0,0,8,4" Click="BtnApplyPowerPlan_Click"/>
+                                    <Button x:Name="BtnUltPerf" Content="+ Nihai Performans" Style="{StaticResource WarningButton}" Margin="0,0,8,4" Click="BtnUltPerf_Click"/>
                                 </WrapPanel>
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBlock x:Name="LblPowerPlan" Text="Güç Planı:" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,8,0"/>
-                                    <ComboBox x:Name="CmbPowerPlan" Width="220" DisplayMemberPath="Display" Margin="0,0,8,0"/>
-                                    <Button x:Name="BtnApplyPowerPlan" Content="Uygula" Style="{StaticResource PrimaryButton}" Margin="0,0,8,0" Click="BtnApplyPowerPlan_Click"/>
-                                    <Button x:Name="BtnUltPerf" Content="+ Nihai Performans" Style="{StaticResource WarningButton}" Click="BtnUltPerf_Click"/>
-                                </StackPanel>
-                            </DockPanel>
+                                <WrapPanel VerticalAlignment="Center">
+                                    <Button x:Name="BtnCleanRam" Content="Anlık RAM Temizle" Style="{StaticResource SuccessButton}" Margin="0,0,8,4" Click="BtnCleanRam_Click"/>
+                                    <Button x:Name="BtnResetGpu" Content="GPU Sürücüsünü Yenile" Style="{StaticResource ModernButton}" Margin="0,0,8,4" Click="BtnResetGpu_Click"/>
+                                    <Button x:Name="BtnRestartExplorer" Content="Explorer Yenile" Style="{StaticResource ModernButton}" Margin="0,0,8,4" Click="BtnRestartExplorer_Click"/>
+                                    <Button x:Name="BtnFlushDns" Content="DNS Temizle" Style="{StaticResource ModernButton}" Margin="0,0,0,4" Click="BtnFlushDns_Click"/>
+                                </WrapPanel>
+                            </StackPanel>
                         </Border>
 
                         <!-- 9 Boost Switches -->

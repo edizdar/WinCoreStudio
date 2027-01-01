@@ -5,6 +5,7 @@ namespace WinCore.Network.Services;
 public sealed class AlertManagerService
 {
     private const int MaxEvents = 200;
+    private const int MaxSeenApps = 5000;
     private readonly object _sync = new();
     private readonly LinkedList<SecurityAlertEvent> _events = new();
     private readonly HashSet<string> _seenUnsignedApps = new(StringComparer.OrdinalIgnoreCase);
@@ -45,6 +46,9 @@ public sealed class AlertManagerService
                 if (app.InternetCount <= 0) continue;
 
                 var key = !string.IsNullOrWhiteSpace(app.ExePath) ? app.ExePath : app.ProcessName;
+                if (_seenUnsignedApps.Count >= MaxSeenApps) _seenUnsignedApps.Clear();
+                if (_seenInternetApps.Count >= MaxSeenApps) _seenInternetApps.Clear();
+
                 if (!app.Publisher.IsSigned && _seenUnsignedApps.Add(key))
                 {
                     toEmit.Add(new SecurityAlertEvent

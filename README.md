@@ -7,11 +7,11 @@
 <p align="center">
   <strong>Birleşik Windows Optimizasyon, Derin Kaldırıcı, Gizli Özellik &amp; Ağ Analiz Stüdyosu</strong><br/>
   <strong>Unified Windows Optimization, Deep Uninstaller, Hidden Features &amp; Network Studio</strong><br/>
-  <em>100% Native .NET 10 WPF • Bilingual (TR / EN) • Dark &amp; Light Theme • v1.0.0 • MIT License</em>
+  <em>100% Native .NET 10 WPF • Bilingual (TR / EN) • Dark &amp; Light Theme • v1.1.6 • MIT License</em>
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/Version-v1.0.0-3B82F6?style=for-the-badge" />
+  <img alt="Version" src="https://img.shields.io/badge/Version-v1.1.6-3B82F6?style=for-the-badge" />
   <img alt="Platform" src="https://img.shields.io/badge/Platform-Windows%2010%2F11%20(x64)-06B6D4?style=for-the-badge" />
   <img alt=".NET" src="https://img.shields.io/badge/.NET-10.0-512BD4?style=for-the-badge" />
   <img alt="License" src="https://img.shields.io/badge/License-MIT-10B981?style=for-the-badge" />

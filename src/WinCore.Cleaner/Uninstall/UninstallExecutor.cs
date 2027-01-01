@@ -376,11 +376,21 @@ public static class UninstallExecutor
     {
         try
         {
-            string safeDesc = description.Replace("'", "");
+            string safeDesc = (description ?? "WinCore Studio")
+                .Replace('\'', ' ')
+                .Replace('"', ' ')
+                .Replace('$', ' ')
+                .Replace('`', ' ')
+                .Replace('\r', ' ')
+                .Replace('\n', ' ')
+                .Trim();
+            if (string.IsNullOrEmpty(safeDesc)) safeDesc = "WinCore Studio";
+            var script = $"Checkpoint-Computer -Description '{safeDesc}' -RestorePointType 'APPLICATION_UNINSTALL'";
+            var encoded = Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(script));
             var psi = new ProcessStartInfo
             {
                 FileName = "powershell.exe",
-                Arguments = $"-NoProfile -NonInteractive -Command \"Checkpoint-Computer -Description '{safeDesc}' -RestorePointType 'APPLICATION_UNINSTALL'\"",
+                Arguments = $"-NoProfile -NonInteractive -EncodedCommand {encoded}",
                 UseShellExecute = false,
                 CreateNoWindow = true
             };

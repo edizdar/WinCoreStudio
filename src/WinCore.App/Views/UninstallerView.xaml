@@ -45,17 +45,17 @@
                     <!-- Apps DataGrid -->
                     <DataGrid x:Name="GridApps" Grid.Row="2">
                         <DataGrid.Columns>
-                            <DataGridTemplateColumn Header="Seç" Width="44">
+                            <DataGridTemplateColumn Header="Seç" Width="48">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <CheckBox IsChecked="{Binding IsChecked, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center"/>
+                                        <CheckBox IsChecked="{Binding IsChecked, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Header="" Width="34">
+                            <DataGridTemplateColumn Header="" Width="44">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <Image Source="{Binding Icon}" Width="20" Height="20" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                        <Image Source="{Binding Icon}" Width="20" Height="20" HorizontalAlignment="Center" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"/>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
@@ -160,11 +160,11 @@
 
                     <DataGrid x:Name="GridExtensions" Grid.Row="1">
                         <DataGrid.Columns>
-                            <DataGridTextColumn Header="Tarayıcı" Binding="{Binding BrowserName}" Width="120"/>
+                            <DataGridTextColumn Header="Tarayıcı" Binding="{Binding Browser}" Width="120"/>
                             <DataGridTextColumn Header="Profil" Binding="{Binding ProfileName}" Width="100"/>
                             <DataGridTextColumn Header="Eklenti Adı" Binding="{Binding Name}" Width="1.3*"/>
                             <DataGridTextColumn Header="Sürüm" Binding="{Binding Version}" Width="90"/>
-                            <DataGridTextColumn Header="Konum" Binding="{Binding InstallPath}" Width="1.8*"/>
+                            <DataGridTextColumn Header="Konum" Binding="{Binding ExtensionPath}" Width="1.8*"/>
                             <DataGridTemplateColumn Header="İşlem" Width="100">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>

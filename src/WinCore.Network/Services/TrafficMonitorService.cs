@@ -35,15 +35,13 @@ public sealed class TrafficMonitorService : IDisposable
     private readonly ConcurrentDictionary<string, (string Host, DateTime Exp)> _rdnsCache = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, byte> _rdnsInFlight = new(StringComparer.OrdinalIgnoreCase);
     private readonly SemaphoreSlim _rdnsSlots = new(8);
+    private volatile bool _disposed;
     private HashSet<string> _prevConnectionKeys = new(StringComparer.OrdinalIgnoreCase);
     private IReadOnlyList<NetworkInterfaceStats> _latestInterfaces = [];
     private double _currentDownBps;
     private double _currentUpBps;
     private long _totalRecv;
     private long _totalSent;
-    private long _prevTotalRecv = -1;
-    private long _prevTotalSent = -1;
-    private DateTime _prevSampleTs = DateTime.UtcNow;
 
     public TrafficMonitorService(GeoIpService geoIp, AlertManagerService alerts)
     {
@@ -282,12 +280,16 @@ public sealed class TrafficMonitorService : IDisposable
             var now = DateTime.UtcNow;
             var nics = NetworkInterface.GetAllNetworkInterfaces();
             var list = new List<NetworkInterfaceStats>(nics.Length);
+            var activeNicIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             long aggRecv = 0;
             long aggSent = 0;
+            double globalDown = 0;
+            double globalUp = 0;
 
             foreach (var nic in nics)
             {
                 if (nic.NetworkInterfaceType == NetworkInterfaceType.Loopback) continue;
+                activeNicIds.Add(nic.Id);
                 try
                 {
                     var stats = nic.GetIPStatistics();
@@ -312,6 +314,8 @@ public sealed class TrafficMonitorService : IDisposable
                     {
                         aggRecv += stats.BytesReceived;
                         aggSent += stats.BytesSent;
+                        globalDown += downBps;
+                        globalUp += upBps;
                     }
 
                     list.Add(new NetworkInterfaceStats
@@ -335,16 +339,13 @@ public sealed class TrafficMonitorService : IDisposable
                 catch { /* skip problematic virtual adapter */ }
             }
 
-            double globalDown = 0, globalUp = 0;
-            if (_prevTotalRecv >= 0)
+            // Clean up removed NICs from _prevNicBytes
+            if (_prevNicBytes.Count > activeNicIds.Count)
             {
-                var dt = Math.Max(0.2, (now - _prevSampleTs).TotalSeconds);
-                globalDown = Math.Max(0, (aggRecv - _prevTotalRecv) / dt);
-                globalUp = Math.Max(0, (aggSent - _prevTotalSent) / dt);
+                var staleIds = _prevNicBytes.Keys.Where(id => !activeNicIds.Contains(id)).ToList();
+                foreach (var id in staleIds)
+                    _prevNicBytes.Remove(id);
             }
-            _prevTotalRecv = aggRecv;
-            _prevTotalSent = aggSent;
-            _prevSampleTs = now;
 
             lock (_historySync)
             {
@@ -383,20 +384,32 @@ public sealed class TrafficMonitorService : IDisposable
 
     private string LookupReverseDns(string ip)
     {
-        if (string.IsNullOrWhiteSpace(ip)) return string.Empty;
+        if (_disposed || string.IsNullOrWhiteSpace(ip)) return string.Empty;
         if (_rdnsCache.TryGetValue(ip, out var cached) && cached.Exp > DateTime.UtcNow)
             return cached.Host;
 
         if (_rdnsInFlight.TryAdd(ip, 0))
         {
+            var token = _cts.Token;
             _ = Task.Run(async () =>
             {
-                await _rdnsSlots.WaitAsync().ConfigureAwait(false);
+                var acquired = false;
                 try
                 {
-                    var entry = await Dns.GetHostEntryAsync(ip).ConfigureAwait(false);
+                    if (_disposed || token.IsCancellationRequested) return;
+                    await _rdnsSlots.WaitAsync(token).ConfigureAwait(false);
+                    acquired = true;
+                    var entry = await Dns.GetHostEntryAsync(ip).WaitAsync(TimeSpan.FromSeconds(2), token).ConfigureAwait(false);
                     var host = entry.HostName == ip ? string.Empty : entry.HostName;
                     _rdnsCache[ip] = (host, DateTime.UtcNow.AddMinutes(10));
+                }
+                catch (ObjectDisposedException)
+                {
+                    // Shutting down
+                }
+                catch (OperationCanceledException)
+                {
+                    // Shutting down
                 }
                 catch
                 {
@@ -405,7 +418,10 @@ public sealed class TrafficMonitorService : IDisposable
                 finally
                 {
                     _rdnsInFlight.TryRemove(ip, out _);
-                    _rdnsSlots.Release();
+                    if (acquired)
+                    {
+                        try { _rdnsSlots.Release(); } catch (ObjectDisposedException) { }
+                    }
                 }
             });
         }
@@ -433,16 +449,21 @@ public sealed class TrafficMonitorService : IDisposable
         _ => 5
     };
 
-    private static string CsvEscape(string? val)
+    public static string EscapeCsvCell(string? val)
     {
         if (string.IsNullOrEmpty(val)) return "";
-        if (val.Contains(',') || val.Contains('"') || val.Contains('\n'))
+        if (val[0] is '=' or '+' or '-' or '@' or '\t' or '\r')
+            val = "'" + val;
+        if (val.Contains(',') || val.Contains('"') || val.Contains('\n') || val.Contains('\r'))
             return "\"" + val.Replace("\"", "\"\"") + "\"";
         return val;
     }
 
+    private static string CsvEscape(string? val) => EscapeCsvCell(val);
+
     public void Dispose()
     {
+        _disposed = true;
         _cts.Cancel();
         try { _samplerTask.Wait(300); } catch { }
         _cts.Dispose();

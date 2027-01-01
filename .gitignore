@@ -2,6 +2,8 @@ bin/
 obj/
 .vs/
 publish/
+/WinCoreStudio.exe
+PROJE_HAFIZASI.md
 *.user
 *.suo
 *.log

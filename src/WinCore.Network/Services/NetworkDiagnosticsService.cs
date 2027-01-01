@@ -11,7 +11,10 @@ public sealed partial class NetworkDiagnosticsService
     public static string SanitizeTarget(string? raw)
     {
         if (string.IsNullOrWhiteSpace(raw)) return string.Empty;
-        var clean = SanitizeRegex().Replace(raw.Trim(), "");
+        var trimmed = raw.Trim();
+        if (trimmed.StartsWith('-')) return string.Empty;
+        var clean = SanitizeRegex().Replace(trimmed, "");
+        if (clean.StartsWith('-')) return string.Empty;
         return clean.Length > 253 ? clean[..253] : clean;
     }
 
@@ -92,9 +95,26 @@ public sealed partial class NetworkDiagnosticsService
         if (string.IsNullOrEmpty(clean))
             return LocalizationService.T("Geçersiz hedef adresi.", "Invalid target host.");
 
-        var res = await ProcessRunner.RunAsync("tracert.exe", $"-d -h 15 -w 800 {clean}", 25_000, null, progress, ct)
+        var res = await ProcessRunner.RunAsync(
+                "tracert.exe",
+                $"-d -h 15 -w 800 {clean}",
+                timeoutMs: 25_000,
+                workingDirectory: null,
+                outputProgress: progress,
+                cancellationToken: ct,
+                outputEncoding: ProcessRunner.GetOemEncoding())
             .ConfigureAwait(false);
-        return string.IsNullOrWhiteSpace(res.StandardOutput) ? res.StandardError : res.StandardOutput;
+
+        var body = string.IsNullOrWhiteSpace(res.StandardOutput) ? res.StandardError : res.StandardOutput;
+        if (res.TimedOut)
+        {
+            var timeoutNote = LocalizationService.T(
+                "[Zaman aşımı: tracert 25 saniye içinde tamamlanamadı.]",
+                "[Timed out: tracert did not complete within 25 seconds.]");
+            return string.IsNullOrWhiteSpace(body) ? timeoutNote : $"{body}{Environment.NewLine}{timeoutNote}";
+        }
+
+        return body;
     }
 
     [GeneratedRegex("[^a-zA-Z0-9.\\-:]")]

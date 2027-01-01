@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using WinCore.Cleaner.Models;
+using WinCore.Shared;
 
 namespace WinCore.Cleaner.Native;
 
@@ -87,7 +88,8 @@ public static class RestartManagerHelper
             uint lpdwRebootReasons = RmRebootReasonNone;
 
             res = RmGetList(sessionHandle, out pnProcInfoNeeded, ref pnProcInfo, null, ref lpdwRebootReasons);
-            if (res == ErrorMoreData && pnProcInfoNeeded > 0)
+            const int maxRetries = 3;
+            for (int attempt = 0; attempt < maxRetries && res == ErrorMoreData && pnProcInfoNeeded > 0; attempt++)
             {
                 var processInfo = new RM_PROCESS_INFO[pnProcInfoNeeded];
                 pnProcInfo = pnProcInfoNeeded;
@@ -103,9 +105,9 @@ public static class RestartManagerHelper
                             using var p = System.Diagnostics.Process.GetProcessById(info.Process.dwProcessId);
                             procName = p.ProcessName;
                         }
-                        catch
+                        catch (Exception ex)
                         {
-                            // Keep strAppName if process metadata is inaccessible
+                            StudioLogService.Warn("RestartManager", $"Could not read process name for PID {info.Process.dwProcessId}: {ex.Message}");
                         }
 
                         result.Add(new LockingProcessInfo
@@ -115,18 +117,20 @@ public static class RestartManagerHelper
                             AppName = info.strAppName
                         });
                     }
+                    break;
                 }
             }
         }
-        catch
+        catch (Exception ex)
         {
-            // Gracefully degrade when Restart Manager cannot query locked resources
+            StudioLogService.Warn("RestartManager", $"RmGetList failed: {ex.Message}");
         }
         finally
         {
             if (sessionHandle != 0)
             {
-                try { RmEndSession(sessionHandle); } catch { }
+                try { RmEndSession(sessionHandle); }
+                catch (Exception ex) { StudioLogService.Warn("RestartManager", $"RmEndSession failed: {ex.Message}"); }
             }
         }
 

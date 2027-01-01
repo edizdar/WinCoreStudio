@@ -36,6 +36,8 @@ public partial class FeatureStudioView : UserControl, IStudioView
         TabBackup.Header = LocalizationService.T("Yedekleme & LKG Bakım", "Backup & LKG Maintenance");
         TabSubs.Header = LocalizationService.T("Abonelikler (Uzman)", "Subscriptions (Expert)");
         TabSubs.Visibility = App.Settings.IsExpertMode ? Visibility.Visible : Visibility.Collapsed;
+        if (!App.Settings.IsExpertMode && TabSubs.IsSelected && TabSubs.Parent is TabControl tc)
+            tc.SelectedIndex = 0;
 
         TxtCuratedSearch.Tag = LocalizationService.T("Katalogda ara (örn. pil, başlat, recall)...", "Search catalog (e.g. battery, start, recall)...");
         TxtFeatureInput.Tag = LocalizationService.T("Özellik ID veya adı (virgülle ayırabilirsiniz)...", "Feature ID or name (comma-separated)...");

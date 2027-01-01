@@ -23,6 +23,7 @@ public partial class HunterWindow : Window
     public HunterWindow(MainWindow main)
     {
         _main = main;
+        Owner = main;
         InitializeComponent();
         Left = SystemParameters.PrimaryScreenWidth - 130;
         Top = 90;
@@ -40,8 +41,11 @@ public partial class HunterWindow : Window
         if (!_dragging) return;
         if (GetCursorPos(out var pt))
         {
-            Left = pt.X - Width / 2;
-            Top = pt.Y - Height / 2;
+            var source = PresentationSource.FromVisual(this);
+            var dipPt = source?.CompositionTarget?.TransformFromDevice.Transform(new Point(pt.X, pt.Y))
+                        ?? new Point(pt.X, pt.Y);
+            Left = dipPt.X - Width / 2;
+            Top = dipPt.Y - Height / 2;
         }
     }
 
@@ -67,7 +71,13 @@ public partial class HunterWindow : Window
                     if (!string.IsNullOrWhiteSpace(exePath))
                         await HandleTargetExecutableAsync(exePath, (int)pid);
                 }
-                catch { }
+                catch (Exception ex)
+                {
+                    StudioLogService.Warn("Hunter", $"Target process access failed (PID {pid}): {ex.Message}");
+                    MessageBox.Show(
+                        LocalizationService.T("Bu işleme erişilemedi. Yönetici yetkisi gerekebilir.", "Cannot access this process. Administrator privileges may be required."),
+                        "Hunter Mode — WinCore Studio", MessageBoxButton.OK, MessageBoxImage.Warning);
+                }
             }
         }
         Show();
@@ -76,7 +86,17 @@ public partial class HunterWindow : Window
     private async void HunterWindow_Drop(object sender, DragEventArgs e)
     {
         if (e.Data.GetDataPresent(DataFormats.FileDrop) && e.Data.GetData(DataFormats.FileDrop) is string[] files && files.Length > 0)
-            await HandleTargetExecutableAsync(files[0], -1);
+        {
+            var dropped = files[0];
+            if (!File.Exists(dropped) || !string.Equals(Path.GetExtension(dropped), ".exe", StringComparison.OrdinalIgnoreCase))
+            {
+                MessageBox.Show(
+                    LocalizationService.T("Lütfen geçerli bir .exe dosyası bırakın.", "Please drop a valid .exe file."),
+                    "Hunter Mode — WinCore Studio", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            await HandleTargetExecutableAsync(dropped, -1);
+        }
     }
 
     private async Task HandleTargetExecutableAsync(string exePath, int pid)

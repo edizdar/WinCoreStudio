@@ -7,7 +7,7 @@
                 <DockPanel>
                     <Image DockPanel.Dock="Left" Source="pack://application:,,,/Assets/logo.png" Width="76" Height="76" Margin="0,0,18,0" RenderOptions.BitmapScalingMode="HighQuality"/>
                     <StackPanel VerticalAlignment="Center">
-                        <TextBlock x:Name="TxtAppTitle" Text="WinCore Studio v1.0.0" FontSize="22" FontWeight="Bold"/>
+                        <TextBlock x:Name="TxtAppTitle" Text="WinCore Studio v1.1.6" FontSize="22" FontWeight="Bold"/>
                         <TextBlock x:Name="TxtAppDesc" TextWrapping="Wrap" Margin="0,4,0,8" FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}"
                                    Text="WinUtil-TR, CleanSweep, WinFeatureLab ve NetScope projelerini %100 yerleşik .NET 10 WPF mimarisinde tek çatı altında birleştiren kapsamlı Windows yönetim stüdyosu."/>
                         <WrapPanel>
@@ -27,8 +27,12 @@
                 <Border Style="{StaticResource CardBorder}" Margin="0,0,8,0">
                     <StackPanel>
                         <TextBlock x:Name="LblUpdCard" Text="Sürüm ve Güncelleme Kontrolü" FontSize="15" FontWeight="Bold" Margin="0,0,0,8"/>
-                        <TextBlock x:Name="TxtUpdateStatus" Text="GitHub Releases üzerinden yeni sürüm kontrol edilebilir." TextWrapping="Wrap" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,12"/>
-                        <Button x:Name="BtnCheckUpdates" Content="Güncellemeleri Kontrol Et" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Left" Click="BtnCheckUpdates_Click"/>
+                        <TextBlock x:Name="TxtUpdateStatus" Text="GitHub Releases üzerinden yeni sürüm kontrol edilebilir." TextWrapping="Wrap" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,8"/>
+                        <ProgressBar x:Name="PrgUpdate" Height="6" Minimum="0" Maximum="100" Visibility="Collapsed" Margin="0,0,0,8"/>
+                        <WrapPanel>
+                            <Button x:Name="BtnCheckUpdates" Content="Güncellemeleri Kontrol Et" Style="{StaticResource PrimaryButton}" Margin="0,0,8,0" Click="BtnCheckUpdates_Click"/>
+                            <Button x:Name="BtnApplyUpdate" Content="İndir &amp; Kur" Style="{StaticResource ModernButton}" Visibility="Collapsed" Click="BtnApplyUpdate_Click"/>
+                        </WrapPanel>
                     </StackPanel>
                 </Border>
 
@@ -38,8 +42,10 @@
                         <TextBlock x:Name="LblDiagCard" Text="Ortam Raporu ve Veri Klasörü" FontSize="15" FontWeight="Bold" Margin="0,0,0,8"/>
                         <TextBlock x:Name="TxtDiagDesc" Text="Sistem donanım ve sürüm özetini JSON olarak dışa aktarın veya log/karantina klasörünü açın." TextWrapping="Wrap" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,12"/>
                         <WrapPanel>
-                            <Button x:Name="BtnExportEnv" Content="Ortam Raporu (JSON)" Style="{StaticResource ModernButton}" Margin="0,0,8,0" Click="BtnExportEnv_Click"/>
-                            <Button x:Name="BtnOpenDataDir" Content="Veri / Log Klasörünü Aç" Style="{StaticResource ModernButton}" Click="BtnOpenDataDir_Click"/>
+                            <Button x:Name="BtnExportEnv" Content="Ortam Raporu (JSON)" Style="{StaticResource ModernButton}" Margin="0,0,8,6" Click="BtnExportEnv_Click"/>
+                            <Button x:Name="BtnOpenDataDir" Content="Veri / Log Klasörünü Aç" Style="{StaticResource ModernButton}" Margin="0,0,8,6" Click="BtnOpenDataDir_Click"/>
+                            <Button x:Name="BtnBackupSettings" Content="Ayarları Yedekle" Style="{StaticResource ModernButton}" Margin="0,0,8,6" Click="BtnBackupSettings_Click"/>
+                            <Button x:Name="BtnRestoreSettings" Content="Ayarları Geri Yükle" Style="{StaticResource ModernButton}" Margin="0,0,0,6" Click="BtnRestoreSettings_Click"/>
                         </WrapPanel>
                     </StackPanel>
                 </Border>

@@ -129,14 +129,16 @@ public sealed partial class LanScannerService
         if (!string.IsNullOrWhiteSpace(netInfo.GatewayIp))
             aliveRtt.TryAdd(netInfo.GatewayIp, null);
 
-        // Stage 1: Parallel native Ping + SendARP
+        // Stage 1: Parallel native Ping + bounded SendARP
         int done = 0;
         using var pingGate = new SemaphoreSlim(64);
+        using var arpGate = new SemaphoreSlim(16);
         var pingTasks = hosts.Select(async ip =>
         {
             await pingGate.WaitAsync(ct).ConfigureAwait(false);
             try
             {
+                ct.ThrowIfCancellationRequested();
                 using var ping = new Ping();
                 try
                 {
@@ -146,11 +148,26 @@ public sealed partial class LanScannerService
                 }
                 catch { }
 
-                var arpMac = await Task.Run(() => IpHelperNative.ResolveMacViaSendArp(ip), ct).ConfigureAwait(false);
-                if (!string.IsNullOrWhiteSpace(arpMac))
+                await arpGate.WaitAsync(ct).ConfigureAwait(false);
+                try
                 {
-                    macs[ip] = arpMac;
-                    aliveRtt.TryAdd(ip, null);
+                    if (!ct.IsCancellationRequested)
+                    {
+                        var arpMac = await Task.Run(() =>
+                        {
+                            ct.ThrowIfCancellationRequested();
+                            return IpHelperNative.ResolveMacViaSendArp(ip);
+                        }, ct).ConfigureAwait(false);
+                        if (!string.IsNullOrWhiteSpace(arpMac))
+                        {
+                            macs[ip] = arpMac;
+                            aliveRtt.TryAdd(ip, null);
+                        }
+                    }
+                }
+                finally
+                {
+                    arpGate.Release();
                 }
             }
             finally
@@ -291,9 +308,10 @@ public sealed partial class LanScannerService
 
     public static void LaunchNativeService(string actionType, string ip, int port, string? username = null)
     {
-        if (!IPAddress.TryParse(ip, out _) || GeoIpService.IsPublicIp(ip))
+        if (!IPAddress.TryParse(ip, out var parsed) || GeoIpService.IsPublicIp(ip))
             throw new ArgumentException("Only local/private hosts are supported.");
 
+        var uriHost = parsed.AddressFamily == AddressFamily.InterNetworkV6 ? $"[{parsed}]" : parsed.ToString();
         var cleanUser = string.IsNullOrWhiteSpace(username)
             ? string.Empty
             : Regex.Replace(username.Trim(), "[^a-zA-Z0-9._-]", "");
@@ -301,26 +319,34 @@ public sealed partial class LanScannerService
         switch (actionType.ToLowerInvariant())
         {
             case "http":
-                Process.Start(new ProcessStartInfo($"http://{ip}{(port == 80 ? "" : ":" + port)}") { UseShellExecute = true });
+                Process.Start(new ProcessStartInfo($"http://{uriHost}{(port == 80 ? "" : ":" + port)}") { UseShellExecute = true });
                 break;
             case "https":
-                Process.Start(new ProcessStartInfo($"https://{ip}{(port == 443 ? "" : ":" + port)}") { UseShellExecute = true });
+                Process.Start(new ProcessStartInfo($"https://{uriHost}{(port == 443 ? "" : ":" + port)}") { UseShellExecute = true });
                 break;
             case "smb":
-                Process.Start(new ProcessStartInfo("explorer.exe", $@"\\{ip}") { UseShellExecute = true });
+                Process.Start(new ProcessStartInfo("explorer.exe", $@"\\{parsed}") { UseShellExecute = true });
                 break;
             case "rdp":
-                Process.Start(new ProcessStartInfo("mstsc.exe", $"/v:{ip}{(port == 3389 ? "" : ":" + port)}") { UseShellExecute = true });
+                Process.Start(new ProcessStartInfo("mstsc.exe", $"/v:{uriHost}{(port == 3389 ? "" : ":" + port)}") { UseShellExecute = true });
                 break;
             case "ftp":
-                Process.Start(new ProcessStartInfo("explorer.exe", $"ftp://{ip}{(port == 21 ? "" : ":" + port)}") { UseShellExecute = true });
+                Process.Start(new ProcessStartInfo("explorer.exe", $"ftp://{uriHost}{(port == 21 ? "" : ":" + port)}") { UseShellExecute = true });
                 break;
             case "ssh":
-                var target = string.IsNullOrEmpty(cleanUser) ? ip : $"{cleanUser}@{ip}";
+                var target = string.IsNullOrEmpty(cleanUser) ? parsed.ToString() : $"{cleanUser}@{parsed}";
                 var portArg = port == 22 ? "" : $"-p {port} ";
                 Process.Start(new ProcessStartInfo("powershell.exe", $"-NoExit -Command \"ssh {portArg}{target}\"") { UseShellExecute = true });
                 break;
         }
+    }
+
+    private static string CsvEsc(string? s)
+    {
+        var val = s ?? string.Empty;
+        if (val.Length > 0 && (val[0] is '=' or '+' or '-' or '@' or '\t' or '\r'))
+            val = "'" + val;
+        return val.Replace("\"", "\"\"");
     }
 
     public static void ExportLanCsv(string filePath, IEnumerable<LanDevice> devices)
@@ -330,7 +356,7 @@ public sealed partial class LanScannerService
         foreach (var d in devices)
         {
             var ports = string.Join("; ", d.OpenPorts.Select(p => $"{p.Port}/{p.Service}"));
-            sb.AppendLine($"\"{d.Ip}\",\"{d.Hostname}\",\"{d.Mac}\",\"{d.Vendor}\",\"{d.RttText}\",\"{d.DeviceType}\",\"{ports}\"");
+            sb.AppendLine($"\"{CsvEsc(d.Ip)}\",\"{CsvEsc(d.Hostname)}\",\"{CsvEsc(d.Mac)}\",\"{CsvEsc(d.Vendor)}\",\"{CsvEsc(d.RttText)}\",\"{CsvEsc(d.DeviceType)}\",\"{CsvEsc(ports)}\"");
         }
         File.WriteAllText(filePath, sb.ToString(), new UTF8Encoding(true));
     }
@@ -353,15 +379,17 @@ public sealed partial class LanScannerService
             cts.CancelAfter(600);
             await tcp.ConnectAsync(ip, port, cts.Token).ConfigureAwait(false);
             Stream stream = tcp.GetStream();
-
-            if (HttpsPorts.Contains(port))
+            SslStream? ssl = null;
+            try
             {
-                var ssl = new SslStream(stream, false, (_, _, _, _) => true);
-                await ssl.AuthenticateAsClientAsync(new SslClientAuthenticationOptions { TargetHost = ip }, cts.Token).ConfigureAwait(false);
-                stream = ssl;
-            }
+                if (HttpsPorts.Contains(port))
+                {
+                    ssl = new SslStream(stream, false, (_, _, _, _) => true);
+                    await ssl.AuthenticateAsClientAsync(new SslClientAuthenticationOptions { TargetHost = ip }, cts.Token).ConfigureAwait(false);
+                    stream = ssl;
+                }
 
-            if (HttpPorts.Contains(port) || HttpsPorts.Contains(port))
+                if (HttpPorts.Contains(port) || HttpsPorts.Contains(port))
             {
                 var req = Encoding.ASCII.GetBytes($"GET / HTTP/1.0\r\nHost: {ip}\r\nConnection: close\r\n\r\n");
                 await stream.WriteAsync(req, cts.Token).ConfigureAwait(false);
@@ -382,6 +410,11 @@ public sealed partial class LanScannerService
                 int read = await stream.ReadAsync(buf, cts.Token).ConfigureAwait(false);
                 var line = Encoding.ASCII.GetString(buf, 0, read).Split('\n').FirstOrDefault()?.Trim() ?? "";
                 return Truncate(line, 64);
+            }
+            }
+            finally
+            {
+                ssl?.Dispose();
             }
         }
         catch

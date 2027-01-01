@@ -64,9 +64,12 @@
     "category": "Temel İnce Ayarlar",
     "panel": "1",
     "InvokeScript": [
-      "\n      # Sometimes if you dont stop the Widgets process the removal may fail\n\n      Get-Process *Widget* -ErrorAction SilentlyContinue | Stop-Process -ErrorAction SilentlyContinue\n      Get-AppxPackage Microsoft.WidgetsPlatformRuntime -AllUsers -ErrorAction SilentlyContinue | Remove-AppxPackage -AllUsers -ErrorAction SilentlyContinue\n      Get-AppxPackage MicrosoftWindows.Client.WebExperience -AllUsers -ErrorAction SilentlyContinue | Remove-AppxPackage -AllUsers -ErrorAction SilentlyContinue\n\n      Invoke-WinUtilExplorerUpdate -action \"restart\"\n      Write-Host \"Removed widgets\"\n      "
+      "Get-Process *Widget* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue\nGet-AppxPackage Microsoft.WidgetsPlatformRuntime -AllUsers -ErrorAction SilentlyContinue | Remove-AppxPackage -AllUsers -ErrorAction Stop\nGet-AppxPackage MicrosoftWindows.Client.WebExperience -AllUsers -ErrorAction SilentlyContinue | Remove-AppxPackage -AllUsers -ErrorAction Stop\n$exp = Get-Process -Name explorer -ErrorAction SilentlyContinue\nif ($exp) { $exp | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 500 }\nif (-not (Get-Process -Name explorer -ErrorAction SilentlyContinue)) { Start-Process explorer.exe }\nWrite-Host \"Widgets removed.\""
     ],
-    "link": "https://winutil.christitus.com/code-reference/tweaks/essential-tweaks/widget"
+    "link": "https://winutil.christitus.com/code-reference/tweaks/essential-tweaks/widget",
+    "UndoScript": [
+      "$winget = Get-Command winget.exe -ErrorAction SilentlyContinue\nif ($winget) {\n    & $winget.Source install --id 9MSSGKG348SP --source msstore --accept-source-agreements --accept-package-agreements --disable-interactivity --silent\n} else {\n    Write-Warning 'winget not found; install Windows Web Experience Pack from Microsoft Store.'\n}\n$exp = Get-Process -Name explorer -ErrorAction SilentlyContinue\nif ($exp) { $exp | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 500 }\nif (-not (Get-Process -Name explorer -ErrorAction SilentlyContinue)) { Start-Process explorer.exe }"
+    ]
   },
   "WPFTweaksRevertStartMenu": {
     "Content": "Başlat Menüsü Eski Düzen - Etkinleştir",
@@ -552,10 +555,10 @@
       }
     ],
     "InvokeScript": [
-      "\n      # Disable Defender Auto Sample Submission\n      try {\n          Set-MpPreference -SubmitSamplesConsent 2 -ErrorAction Stop\n      } catch {\n          # Skip Defender error 0x800106ba when its service is unavailable; other errors must fail.\n          if ($_.Exception.Message -notmatch '\\b0x800106ba\\b' -and $_.Exception.HResult -ne 0x800106BA) {\n              throw\n          }\n          Write-Warning 'Defender sample submission preference could not be changed; Defender may be unavailable or disabled.'\n          Write-WinUtilLog -Level 'WARN' -Component 'Script' -Message 'Defender sample submission preference could not be changed; Defender may be unavailable or disabled.'\n      }\n\n      # Disable PowerShell 7 telemetry\n      [Environment]::SetEnvironmentVariable('POWERSHELL_TELEMETRY_OPTOUT', '1', 'Machine')\n      "
+      "\n      # Disable Defender Auto Sample Submission\n      try {\n          Set-MpPreference -SubmitSamplesConsent 2 -ErrorAction Stop\n      } catch {\n          # Skip Defender error 0x800106ba when its service is unavailable; other errors must fail.\n          if ($_.Exception.Message -notmatch '\\b0x800106ba\\b' -and $_.Exception.HResult -ne 0x800106BA) {\n              throw\n          }\n          Write-Warning 'Defender sample submission preference could not be changed; Defender may be unavailable or disabled.'\n          \n      }\n\n      # Disable PowerShell 7 telemetry\n      [Environment]::SetEnvironmentVariable('POWERSHELL_TELEMETRY_OPTOUT', '1', 'Machine')\n      "
     ],
     "UndoScript": [
-      "\n      # Enable Defender Auto Sample Submission\n      try {\n          Set-MpPreference -SubmitSamplesConsent 1 -ErrorAction Stop\n      } catch {\n          # Skip Defender error 0x800106ba when its service is unavailable; other errors must fail.\n          if ($_.Exception.Message -notmatch '\\b0x800106ba\\b' -and $_.Exception.HResult -ne 0x800106BA) {\n              throw\n          }\n          Write-Warning 'Defender sample submission preference could not be restored; Defender may be unavailable or disabled.'\n          Write-WinUtilLog -Level 'WARN' -Component 'Script' -Message 'Defender sample submission preference could not be restored; Defender may be unavailable or disabled.'\n      }\n\n      # Enable PowerShell 7 telemetry\n      [Environment]::SetEnvironmentVariable('POWERSHELL_TELEMETRY_OPTOUT', '', 'Machine')\n      "
+      "\n      # Enable Defender Auto Sample Submission\n      try {\n          Set-MpPreference -SubmitSamplesConsent 1 -ErrorAction Stop\n      } catch {\n          # Skip Defender error 0x800106ba when its service is unavailable; other errors must fail.\n          if ($_.Exception.Message -notmatch '\\b0x800106ba\\b' -and $_.Exception.HResult -ne 0x800106BA) {\n              throw\n          }\n          Write-Warning 'Defender sample submission preference could not be restored; Defender may be unavailable or disabled.'\n          \n      }\n\n      # Enable PowerShell 7 telemetry\n      [Environment]::SetEnvironmentVariable('POWERSHELL_TELEMETRY_OPTOUT', '', 'Machine')\n      "
     ],
     "link": "https://winutil.christitus.com/code-reference/tweaks/essential-tweaks/telemetry"
   },
@@ -760,7 +763,7 @@
   },
   "WPFTweaksRestorePoint": {
     "Content": "Sistem Geri Yükleme Noktası - Oluştur",
-    "Description": "WinUtil değişikliklerini gerekirse geri alabilmek için işlem öncesinde bir sistem geri yükleme noktası oluşturur.",
+    "Description": "WinCore Studio değişikliklerini gerekirse geri alabilmek için işlem öncesinde bir sistem geri yükleme noktası oluşturur.",
     "category": "Temel İnce Ayarlar",
     "panel": "1",
     "Checked": "False",
@@ -774,7 +777,7 @@
       }
     ],
     "InvokeScript": [
-      "\n      if (-not (Get-ComputerRestorePoint)) {\n          Enable-ComputerRestore -Drive $Env:SystemDrive\n      }\n\n      Checkpoint-Computer -Description \"System Restore Point created by WinUtil\" -RestorePointType MODIFY_SETTINGS\n      Write-Host \"System Restore Point Created Successfully\" -ForegroundColor Green\n      "
+      "\n      if (-not (Get-ComputerRestorePoint)) {\n          Enable-ComputerRestore -Drive $Env:SystemDrive\n      }\n\n      Checkpoint-Computer -Description \"System Restore Point created by WinCore Studio\" -RestorePointType MODIFY_SETTINGS\n      Write-Host \"System Restore Point Created Successfully\" -ForegroundColor Green\n      "
     ],
     "link": "https://winutil.christitus.com/code-reference/tweaks/essential-tweaks/restorepoint"
   },
@@ -980,10 +983,10 @@
     "category": "z__Gelişmiş İnce Ayarlar - DİKKAT",
     "panel": "1",
     "InvokeScript": [
-      "Set-WinUtilClassicContextMenu"
+      "$clsid = 'HKCU:\\Software\\Classes\\CLSID\\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\\InprocServer32'\nNew-Item -Path $clsid -Force | Out-Null\nSet-ItemProperty -LiteralPath $clsid -Name '(default)' -Value '' -Type String -Force\nSet-ItemProperty -LiteralPath $clsid -Name 'WinCoreStudioMarker' -Value 1 -Type DWord -Force\n$exp = Get-Process -Name explorer -ErrorAction SilentlyContinue\nif ($exp) { $exp | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 500 }\nif (-not (Get-Process -Name explorer -ErrorAction SilentlyContinue)) { Start-Process explorer.exe }\nWrite-Host 'Classic context menu enabled.'"
     ],
     "UndoScript": [
-      "Set-WinUtilClassicContextMenu -Undo"
+      "$clsidRoot = 'HKCU:\\Software\\Classes\\CLSID\\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}'\nif (Test-Path -LiteralPath $clsidRoot) {\n    Remove-Item -LiteralPath $clsidRoot -Recurse -Force\n}\n$exp = Get-Process -Name explorer -ErrorAction SilentlyContinue\nif ($exp) { $exp | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 500 }\nif (-not (Get-Process -Name explorer -ErrorAction SilentlyContinue)) { Start-Process explorer.exe }\nWrite-Host 'Windows 11 default context menu restored.'"
     ],
     "link": "https://winutil.christitus.com/code-reference/tweaks/z--advanced-tweaks---caution/rightclickmenu"
   },
@@ -1185,10 +1188,10 @@
       }
     ],
     "InvokeScript": [
-      "\n      Invoke-WinUtilExplorerUpdate\n      if ($sync.ThemeButton.Content -eq [char]0xF08C) {\n        Invoke-WinutilThemeChange -theme \"Auto\"\n      }\n      "
+      "$p = 'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize'\nif (-not (Test-Path -LiteralPath $p)) { New-Item -Path $p -Force | Out-Null }\nSet-ItemProperty -LiteralPath $p -Name 'AppsUseLightTheme' -Value 0 -Type DWord -Force\nSet-ItemProperty -LiteralPath $p -Name 'SystemUsesLightTheme' -Value 0 -Type DWord -Force\nAdd-Type -TypeDefinition @'\nusing System;\nusing System.Runtime.InteropServices;\npublic static class WinCoreThemeNative {\n    [DllImport(\"user32.dll\", CharSet = CharSet.Unicode, SetLastError = true)]\n    public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, UIntPtr wParam, string lParam, uint fuFlags, uint uTimeout, out UIntPtr lpdwResult);\n}\n'@ -ErrorAction SilentlyContinue\n$res = [UIntPtr]::Zero\n[void][WinCoreThemeNative]::SendMessageTimeout([IntPtr]0xFFFF, 0x001A, [UIntPtr]::Zero, 'ImmersiveColorSet', 0x0002, 500, [ref]$res)"
     ],
     "UndoScript": [
-      "\n      Invoke-WinUtilExplorerUpdate\n      if ($sync.ThemeButton.Content -eq [char]0xF08C) {\n        Invoke-WinutilThemeChange -theme \"Auto\"\n      }\n      "
+      "$p = 'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize'\nif (-not (Test-Path -LiteralPath $p)) { New-Item -Path $p -Force | Out-Null }\nSet-ItemProperty -LiteralPath $p -Name 'AppsUseLightTheme' -Value 1 -Type DWord -Force\nSet-ItemProperty -LiteralPath $p -Name 'SystemUsesLightTheme' -Value 1 -Type DWord -Force\nAdd-Type -TypeDefinition @'\nusing System;\nusing System.Runtime.InteropServices;\npublic static class WinCoreThemeNative {\n    [DllImport(\"user32.dll\", CharSet = CharSet.Unicode, SetLastError = true)]\n    public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, UIntPtr wParam, string lParam, uint fuFlags, uint uTimeout, out UIntPtr lpdwResult);\n}\n'@ -ErrorAction SilentlyContinue\n$res = [UIntPtr]::Zero\n[void][WinCoreThemeNative]::SendMessageTimeout([IntPtr]0xFFFF, 0x001A, [UIntPtr]::Zero, 'ImmersiveColorSet', 0x0002, 500, [ref]$res)"
     ],
     "link": "https://winutil.christitus.com/code-reference/tweaks/customize-preferences/darkmode"
   },
@@ -1209,10 +1212,10 @@
       }
     ],
     "InvokeScript": [
-      "\n      Invoke-WinUtilExplorerUpdate -action \"restart\"\n      "
+      "$exp = Get-Process -Name explorer -ErrorAction SilentlyContinue\nif ($exp) { $exp | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 500 }\nif (-not (Get-Process -Name explorer -ErrorAction SilentlyContinue)) { Start-Process explorer.exe }"
     ],
     "UndoScript": [
-      "\n      Invoke-WinUtilExplorerUpdate -action \"restart\"\n      "
+      "$exp = Get-Process -Name explorer -ErrorAction SilentlyContinue\nif ($exp) { $exp | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 500 }\nif (-not (Get-Process -Name explorer -ErrorAction SilentlyContinue)) { Start-Process explorer.exe }"
     ],
     "link": "https://winutil.christitus.com/code-reference/tweaks/customize-preferences/showext"
   },
@@ -1233,10 +1236,10 @@
       }
     ],
     "InvokeScript": [
-      "\n      Invoke-WinUtilExplorerUpdate -action \"restart\"\n      "
+      "$exp = Get-Process -Name explorer -ErrorAction SilentlyContinue\nif ($exp) { $exp | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 500 }\nif (-not (Get-Process -Name explorer -ErrorAction SilentlyContinue)) { Start-Process explorer.exe }"
     ],
     "UndoScript": [
-      "\n      Invoke-WinUtilExplorerUpdate -action \"restart\"\n      "
+      "$exp = Get-Process -Name explorer -ErrorAction SilentlyContinue\nif ($exp) { $exp | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 500 }\nif (-not (Get-Process -Name explorer -ErrorAction SilentlyContinue)) { Start-Process explorer.exe }"
     ],
     "link": "https://winutil.christitus.com/code-reference/tweaks/customize-preferences/hiddenfiles"
   },
@@ -1324,7 +1327,11 @@
     "category": "a__Tercihleri Özelleştir",
     "panel": "2",
     "Type": "Combobox",
-    "ComboItems": "Etkin|Devre Dışı (Uyumluluk)|Tamamen Devre Dışı",
+    "ComboItems": [
+      "Etkin",
+      "Devre Dışı (Uyumluluk)",
+      "Tamamen Devre Dışı"
+    ],
     "ComboDescriptions": {
       "Etkin": "Windows'un varsayılan MPO katman davranışını kullanır.",
       "Devre Dışı (Uyumluluk)": "OverlayTestMode=5 ile daha yumuşak uyumluluk yöntemini kullanarak MPO'yu devre dışı bırakır.",
@@ -1335,23 +1342,15 @@
         "Path": "HKLM:\\SOFTWARE\\Microsoft\\Windows\\Dwm",
         "Name": "OverlayTestMode",
         "Type": "DWord",
-        "DefaultValue": "0",
-        "Values": {
-          "Etkin": "<RemoveEntry>",
-          "Devre Dışı (Uyumluluk)": "5",
-          "Tamamen Devre Dışı": "5"
-        }
+        "Value": "5",
+        "OriginalValue": "<RemoveEntry>"
       },
       {
         "Path": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers",
         "Name": "DisableOverlays",
         "Type": "DWord",
-        "DefaultValue": "0",
-        "Values": {
-          "Etkin": "<RemoveEntry>",
-          "Devre Dışı (Uyumluluk)": "<RemoveEntry>",
-          "Tamamen Devre Dışı": "1"
-        }
+        "Value": "1",
+        "OriginalValue": "<RemoveEntry>"
       }
     ],
     "link": "https://winutil.christitus.com/code-reference/tweaks/customize-preferences/multiplaneoverlay"
@@ -1574,10 +1573,10 @@
       }
     ],
     "InvokeScript": [
-      "\n      Invoke-WinUtilExplorerUpdate -action \"restart\"\n      "
+      "$exp = Get-Process -Name explorer -ErrorAction SilentlyContinue\nif ($exp) { $exp | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 500 }\nif (-not (Get-Process -Name explorer -ErrorAction SilentlyContinue)) { Start-Process explorer.exe }"
     ],
     "UndoScript": [
-      "\n      Invoke-WinUtilExplorerUpdate -action \"restart\"\n      "
+      "$exp = Get-Process -Name explorer -ErrorAction SilentlyContinue\nif ($exp) { $exp | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 500 }\nif (-not (Get-Process -Name explorer -ErrorAction SilentlyContinue)) { Start-Process explorer.exe }"
     ],
     "link": "https://winutil.christitus.com/code-reference/tweaks/customize-preferences/startmenurecommendations"
   },
@@ -1616,10 +1615,10 @@
       }
     ],
     "InvokeScript": [
-      "\n      Invoke-WinUtilExplorerUpdate -action \"restart\"\n      "
+      "$exp = Get-Process -Name explorer -ErrorAction SilentlyContinue\nif ($exp) { $exp | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 500 }\nif (-not (Get-Process -Name explorer -ErrorAction SilentlyContinue)) { Start-Process explorer.exe }"
     ],
     "UndoScript": [
-      "\n      Invoke-WinUtilExplorerUpdate -action \"restart\"\n      "
+      "$exp = Get-Process -Name explorer -ErrorAction SilentlyContinue\nif ($exp) { $exp | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 500 }\nif (-not (Get-Process -Name explorer -ErrorAction SilentlyContinue)) { Start-Process explorer.exe }"
     ],
     "link": "https://winutil.christitus.com/code-reference/tweaks/customize-preferences/taskbaralignment"
   },
@@ -1705,7 +1704,7 @@
   },
   "WPFOOSUbutton": {
     "Content": "O&O ShutUp10++ - Çalıştır",
-    "Description": "Her tıklamada oo-software.com adresinden O&O ShutUp10++ (~82 MB) indirir ve çalıştırır. Kurulum yapmaz; %LocalAppData%\\winutil içine kaydedilir.",
+    "Description": "Her tıklamada oo-software.com adresinden O&O ShutUp10++ indirir, imzasını doğrular ve çalıştırır. Kurulum yapmaz; %LocalAppData%\\WinCoreStudio içine kaydedilir.",
     "category": "z__Gelişmiş İnce Ayarlar - DİKKAT",
     "panel": "1",
     "Type": "Button",
@@ -1716,7 +1715,19 @@
     "category": "z__Gelişmiş İnce Ayarlar - DİKKAT",
     "panel": "1",
     "Type": "Combobox",
-    "ComboItems": "Varsayılan|DHCP|En Hızlı|Google|Cloudflare|Cloudflare_Malware|Cloudflare_Malware_Adult|Open_DNS|Quad9|AdGuard_Ads_Trackers|AdGuard_Ads_Trackers_Malware_Adult",
+    "ComboItems": [
+      "Varsayılan",
+      "DHCP",
+      "En Hızlı",
+      "Google",
+      "Cloudflare",
+      "Cloudflare_Malware",
+      "Cloudflare_Malware_Adult",
+      "Open_DNS",
+      "Quad9",
+      "AdGuard_Ads_Trackers",
+      "AdGuard_Ads_Trackers_Malware_Adult"
+    ],
     "link": "https://winutil.christitus.com/code-reference/tweaks/z--advanced-tweaks---caution/changedns",
     "Description": "Aktif ağ bağdaştırıcıları için DNS sunucusunu değiştirir. 'En Hızlı' seçeneği gecikme testi yaparak en hızlı DNS'i otomatik seçer."
   },

@@ -38,7 +38,7 @@
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <TextBlock Text="WinCore Studio" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}"/>
                             <Border Background="{DynamicResource AccentBgBrush}" CornerRadius="5" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
-                                <TextBlock x:Name="TxtVersionBadge" Text="v1.0.0" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"/>
+                                <TextBlock x:Name="TxtVersionBadge" Text="v1.1.6" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"/>
                             </Border>
                         </StackPanel>
                         <TextBlock x:Name="TxtHeaderSub" Text="Sistem, Temizlik, Özellik ve Ağ Yönetim Merkezi" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
@@ -115,7 +115,7 @@
         <!-- Row 3: Sidebar + Main Content Area -->
         <Grid Grid.Row="3">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition x:Name="SidebarColumn" Width="220"/>
+                <ColumnDefinition x:Name="SidebarColumn" Width="248"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
@@ -141,107 +141,200 @@
                         <StackPanel Margin="0,8,0,8">
                             <RadioButton x:Name="NavDashboard" GroupName="MainNav" Style="{StaticResource SidebarNavButton}" IsChecked="True" Tag="dashboard" Checked="Nav_Checked">
                                 <StackPanel Orientation="Horizontal">
-                                    <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE80F;" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="LblNavDashboard" Text="Genel Bakış"/>
+                                    <Border Width="24" Height="24" CornerRadius="6" Background="#223B82F6" Margin="0,0,10,0" VerticalAlignment="Center">
+                                        <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE80F;" FontSize="12.5" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <TextBlock x:Name="LblNavDashboard" Text="Genel Bakış" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </RadioButton>
+                            <RadioButton x:Name="NavHealth" GroupName="MainNav" Style="{StaticResource SidebarNavButton}" Tag="health" Checked="Nav_Checked">
+                                <StackPanel Orientation="Horizontal">
+                                    <Border Width="24" Height="24" CornerRadius="6" Background="#2210B981" Margin="0,0,10,0" VerticalAlignment="Center">
+                                        <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE9D9;" FontSize="12.5" Foreground="{DynamicResource SuccessBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <TextBlock x:Name="LblNavHealth" Text="Sağlık &amp; Gizlilik" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </RadioButton>
 
                             <!-- Group 1: System & Performance -->
-                            <TextBlock x:Name="LblGrpSystem" Text="SİSTEM &amp; PERFORMANS" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}" Margin="16,12,10,4"/>
+                            <StackPanel Orientation="Horizontal" Margin="16,13,10,4">
+                                <Border Width="6" Height="6" CornerRadius="3" Background="{DynamicResource CyanBrush}" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="LblGrpSystem" Text="SİSTEM &amp; PERFORMANS" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource CyanBrush}"/>
+                            </StackPanel>
                             <RadioButton x:Name="NavHardware" GroupName="MainNav" Style="{StaticResource SidebarNavButton}" Tag="hardware" Checked="Nav_Checked">
                                 <StackPanel Orientation="Horizontal">
-                                    <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE950;" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="LblNavHardware" Text="Donanım &amp; Sağlık"/>
+                                    <Border Width="24" Height="24" CornerRadius="6" Background="#2206B6D4" Margin="0,0,10,0" VerticalAlignment="Center">
+                                        <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE950;" FontSize="12.5" Foreground="{DynamicResource CyanBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <TextBlock x:Name="LblNavHardware" Text="Donanım &amp; Sağlık" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </RadioButton>
+                            <RadioButton x:Name="NavHardwareDeep" GroupName="MainNav" Style="{StaticResource SidebarNavButton}" Tag="hwdeep" Checked="Nav_Checked">
+                                <StackPanel Orientation="Horizontal">
+                                    <Border Width="24" Height="24" CornerRadius="6" Background="#220EA5E9" Margin="0,0,10,0" VerticalAlignment="Center">
+                                        <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE9CA;" FontSize="12.5" Foreground="{DynamicResource SkyBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <TextBlock x:Name="LblNavHwDeep" Text="Derin Donanım" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </RadioButton>
+                            <RadioButton x:Name="NavSysManagers" GroupName="MainNav" Style="{StaticResource SidebarNavButton}" Tag="sysmgr" Checked="Nav_Checked">
+                                <StackPanel Orientation="Horizontal">
+                                    <Border Width="24" Height="24" CornerRadius="6" Background="#226366F1" Margin="0,0,10,0" VerticalAlignment="Center">
+                                        <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE7C3;" FontSize="12.5" Foreground="{DynamicResource IndigoBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <TextBlock x:Name="LblNavSysMgr" Text="Sistem Yöneticileri" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </RadioButton>
                             <RadioButton x:Name="NavOptimize" GroupName="MainNav" Style="{StaticResource SidebarNavButton}" Tag="optimize" Checked="Nav_Checked">
                                 <StackPanel Orientation="Horizontal">
-                                    <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE945;" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="LblNavOptimize" Text="Performans &amp; İnce Ayar"/>
+                                    <Border Width="24" Height="24" CornerRadius="6" Background="#22F59E0B" Margin="0,0,10,0" VerticalAlignment="Center">
+                                        <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE945;" FontSize="12.5" Foreground="{DynamicResource WarningBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <TextBlock x:Name="LblNavOptimize" Text="Performans &amp; Ayar" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </RadioButton>
                             <RadioButton x:Name="NavAppStore" GroupName="MainNav" Style="{StaticResource SidebarNavButton}" Tag="appstore" Checked="Nav_Checked">
                                 <StackPanel Orientation="Horizontal">
-                                    <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE719;" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="LblNavAppStore" Text="Uygulama Mağazası"/>
+                                    <Border Width="24" Height="24" CornerRadius="6" Background="#223B82F6" Margin="0,0,10,0" VerticalAlignment="Center">
+                                        <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE719;" FontSize="12.5" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <TextBlock x:Name="LblNavAppStore" Text="Uygulama Mağazası" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </RadioButton>
                             <RadioButton x:Name="NavConfigUpdates" GroupName="MainNav" Style="{StaticResource SidebarNavButton}" Tag="config" Checked="Nav_Checked">
                                 <StackPanel Orientation="Horizontal">
-                                    <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE90F;" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="LblNavConfig" Text="Yapılandırma &amp; Araçlar"/>
+                                    <Border Width="24" Height="24" CornerRadius="6" Background="#2214B8A6" Margin="0,0,10,0" VerticalAlignment="Center">
+                                        <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE90F;" FontSize="12.5" Foreground="{DynamicResource TealBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <TextBlock x:Name="LblNavConfig" Text="Yapılandırma &amp; Araçlar" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </RadioButton>
                             <RadioButton x:Name="NavWin11Iso" GroupName="MainNav" Style="{StaticResource SidebarNavButton}" Tag="iso" Checked="Nav_Checked">
                                 <StackPanel Orientation="Horizontal">
-                                    <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE958;" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="LblNavIso" Text="Win11 ISO / USB"/>
+                                    <Border Width="24" Height="24" CornerRadius="6" Background="#2238BDF8" Margin="0,0,10,0" VerticalAlignment="Center">
+                                        <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE958;" FontSize="12.5" Foreground="{DynamicResource SkyBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <TextBlock x:Name="LblNavIso" Text="Win11 ISO / USB" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </RadioButton>
 
                             <!-- Group 2: Cleaner & Uninstaller -->
-                            <TextBlock x:Name="LblGrpClean" Text="TEMİZLİK &amp; KALDIRMA" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}" Margin="16,12,10,4"/>
+                            <StackPanel Orientation="Horizontal" Margin="16,13,10,4">
+                                <Border Width="6" Height="6" CornerRadius="3" Background="{DynamicResource SuccessBrush}" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="LblGrpClean" Text="TEMİZLİK &amp; KALDIRMA" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource SuccessBrush}"/>
+                            </StackPanel>
                             <RadioButton x:Name="NavUninstaller" GroupName="MainNav" Style="{StaticResource SidebarNavButton}" Tag="uninstaller" Checked="Nav_Checked">
                                 <StackPanel Orientation="Horizontal">
-                                    <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE74D;" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="LblNavUninstaller" Text="Program Kaldırıcı"/>
+                                    <Border Width="24" Height="24" CornerRadius="6" Background="#22F43F5E" Margin="0,0,10,0" VerticalAlignment="Center">
+                                        <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE74D;" FontSize="12.5" Foreground="{DynamicResource RoseBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <TextBlock x:Name="LblNavUninstaller" Text="Program Kaldırıcı" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </RadioButton>
                             <RadioButton x:Name="NavStartup" GroupName="MainNav" Style="{StaticResource SidebarNavButton}" Tag="startup" Checked="Nav_Checked">
                                 <StackPanel Orientation="Horizontal">
-                                    <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE7E8;" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="LblNavStartup" Text="Başlangıç Yöneticisi"/>
+                                    <Border Width="24" Height="24" CornerRadius="6" Background="#22F59E0B" Margin="0,0,10,0" VerticalAlignment="Center">
+                                        <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE7E8;" FontSize="12.5" Foreground="{DynamicResource WarningBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <TextBlock x:Name="LblNavStartup" Text="Başlangıç Yöneticisi" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </RadioButton>
                             <RadioButton x:Name="NavCleaner" GroupName="MainNav" Style="{StaticResource SidebarNavButton}" Tag="cleaner" Checked="Nav_Checked">
                                 <StackPanel Orientation="Horizontal">
-                                    <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xEA99;" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="LblNavCleaner" Text="Derin Temizlik &amp; Bakım"/>
+                                    <Border Width="24" Height="24" CornerRadius="6" Background="#2210B981" Margin="0,0,10,0" VerticalAlignment="Center">
+                                        <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xEA99;" FontSize="12.5" Foreground="{DynamicResource SuccessBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <TextBlock x:Name="LblNavCleaner" Text="Derin Temizlik &amp; Bakım" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </RadioButton>
+                            <RadioButton x:Name="NavDiskTools" GroupName="MainNav" Style="{StaticResource SidebarNavButton}" Tag="disktools" Checked="Nav_Checked">
+                                <StackPanel Orientation="Horizontal">
+                                    <Border Width="24" Height="24" CornerRadius="6" Background="#2214B8A6" Margin="0,0,10,0" VerticalAlignment="Center">
+                                        <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xEDA2;" FontSize="12.5" Foreground="{DynamicResource TealBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <TextBlock x:Name="LblNavDiskTools" Text="Disk &amp; Dosya Araçları" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </RadioButton>
+                            <RadioButton x:Name="NavAutoMaint" GroupName="MainNav" Style="{StaticResource SidebarNavButton}" Tag="automaint" Checked="Nav_Checked">
+                                <StackPanel Orientation="Horizontal">
+                                    <Border Width="24" Height="24" CornerRadius="6" Background="#220EA5E9" Margin="0,0,10,0" VerticalAlignment="Center">
+                                        <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE823;" FontSize="12.5" Foreground="{DynamicResource SkyBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <TextBlock x:Name="LblNavAutoMaint" Text="Otomatik Bakım" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </RadioButton>
                             <RadioButton x:Name="NavQuarantine" GroupName="MainNav" Style="{StaticResource SidebarNavButton}" Tag="quarantine" Checked="Nav_Checked">
                                 <StackPanel Orientation="Horizontal">
-                                    <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE7A7;" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="LblNavQuarantine" Text="Geri Al (Karantina)"/>
+                                    <Border Width="24" Height="24" CornerRadius="6" Background="#22FB923C" Margin="0,0,10,0" VerticalAlignment="Center">
+                                        <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE7A7;" FontSize="12.5" Foreground="{DynamicResource OrangeBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <TextBlock x:Name="LblNavQuarantine" Text="Geri Al (Karantina)" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </RadioButton>
 
                             <!-- Group 3: Hidden Features -->
-                            <TextBlock x:Name="LblGrpFeatures" Text="WİNDOWS 11 ÖZELLİKLER" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}" Margin="16,12,10,4"/>
+                            <StackPanel Orientation="Horizontal" Margin="16,13,10,4">
+                                <Border Width="6" Height="6" CornerRadius="3" Background="{DynamicResource VioletBrush}" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="LblGrpFeatures" Text="WİNDOWS 11 ÖZELLİKLER" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource VioletBrush}"/>
+                            </StackPanel>
                             <RadioButton x:Name="NavFeatures" GroupName="MainNav" Style="{StaticResource SidebarNavButton}" Tag="features" Checked="Nav_Checked">
                                 <StackPanel Orientation="Horizontal">
-                                    <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE734;" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="LblNavFeatures" Text="Özellik Stüdyosu (ViVe)"/>
+                                    <Border Width="24" Height="24" CornerRadius="6" Background="#228B5CF6" Margin="0,0,10,0" VerticalAlignment="Center">
+                                        <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE734;" FontSize="12.5" Foreground="{DynamicResource VioletBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <TextBlock x:Name="LblNavFeatures" Text="Özellik Stüdyosu (ViVe)" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </RadioButton>
 
                             <!-- Group 4: Network & Security -->
-                            <TextBlock x:Name="LblGrpNetwork" Text="AĞ &amp; GÜVENLİK" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}" Margin="16,12,10,4"/>
+                            <StackPanel Orientation="Horizontal" Margin="16,13,10,4">
+                                <Border Width="6" Height="6" CornerRadius="3" Background="{DynamicResource WarningBrush}" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="LblGrpNetwork" Text="AĞ &amp; GÜVENLİK" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource WarningBrush}"/>
+                            </StackPanel>
                             <RadioButton x:Name="NavNetwork" GroupName="MainNav" Style="{StaticResource SidebarNavButton}" Tag="network" Checked="Nav_Checked">
                                 <StackPanel Orientation="Horizontal">
-                                    <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE968;" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="LblNavNetwork" Text="Ağ Trafiği &amp; Uygulamalar"/>
+                                    <Border Width="24" Height="24" CornerRadius="6" Background="#2206B6D4" Margin="0,0,10,0" VerticalAlignment="Center">
+                                        <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE968;" FontSize="12.5" Foreground="{DynamicResource CyanBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <TextBlock x:Name="LblNavNetwork" Text="Ağ Trafiği &amp; Uygulamalar" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </RadioButton>
                             <RadioButton x:Name="NavLan" GroupName="MainNav" Style="{StaticResource SidebarNavButton}" Tag="lan" Checked="Nav_Checked">
                                 <StackPanel Orientation="Horizontal">
-                                    <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE774;" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="LblNavLan" Text="Yerel Ağ (LAN) &amp; Portlar"/>
+                                    <Border Width="24" Height="24" CornerRadius="6" Background="#2210B981" Margin="0,0,10,0" VerticalAlignment="Center">
+                                        <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE774;" FontSize="12.5" Foreground="{DynamicResource SuccessBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <TextBlock x:Name="LblNavLan" Text="Yerel Ağ (LAN) &amp; Portlar" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </RadioButton>
                             <RadioButton x:Name="NavFirewall" GroupName="MainNav" Style="{StaticResource SidebarNavButton}" Tag="firewall" Checked="Nav_Checked">
                                 <StackPanel Orientation="Horizontal">
-                                    <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE83D;" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="LblNavFirewall" Text="Güvenlik Duvarı &amp; Araçlar"/>
+                                    <Border Width="24" Height="24" CornerRadius="6" Background="#22F59E0B" Margin="0,0,10,0" VerticalAlignment="Center">
+                                        <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE83D;" FontSize="12.5" Foreground="{DynamicResource WarningBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <TextBlock x:Name="LblNavFirewall" Text="Güvenlik Duvarı &amp; Araçlar" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </RadioButton>
 
                             <!-- Group 5: App -->
-                            <TextBlock x:Name="LblGrpApp" Text="UYGULAMA" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}" Margin="16,12,10,4"/>
+                            <StackPanel Orientation="Horizontal" Margin="16,13,10,4">
+                                <Border Width="6" Height="6" CornerRadius="3" Background="{DynamicResource IndigoBrush}" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="LblGrpApp" Text="UYGULAMA" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource IndigoBrush}"/>
+                            </StackPanel>
+                            <RadioButton x:Name="NavHelp" GroupName="MainNav" Style="{StaticResource SidebarNavButton}" Tag="help" Checked="Nav_Checked">
+                                <StackPanel Orientation="Horizontal">
+                                    <Border Width="24" Height="24" CornerRadius="6" Background="#2238BDF8" Margin="0,0,10,0" VerticalAlignment="Center">
+                                        <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE897;" FontSize="12.5" Foreground="{DynamicResource SkyBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <TextBlock x:Name="LblNavHelp" Text="Kullanım Rehberi" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </RadioButton>
                             <RadioButton x:Name="NavAbout" GroupName="MainNav" Style="{StaticResource SidebarNavButton}" Tag="about" Checked="Nav_Checked">
                                 <StackPanel Orientation="Horizontal">
-                                    <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE946;" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="LblNavAbout" Text="Hakkında &amp; Ayarlar"/>
+                                    <Border Width="24" Height="24" CornerRadius="6" Background="#226366F1" Margin="0,0,10,0" VerticalAlignment="Center">
+                                        <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE946;" FontSize="12.5" Foreground="{DynamicResource IndigoBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <TextBlock x:Name="LblNavAbout" Text="Hakkında &amp; Ayarlar" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </RadioButton>
                         </StackPanel>

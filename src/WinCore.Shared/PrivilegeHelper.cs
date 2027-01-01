@@ -35,8 +35,8 @@ public static class PrivilegeHelper
                 UseShellExecute = true,
                 Verb = "runas"
             };
-            Process.Start(psi);
-            return true;
+            using var proc = Process.Start(psi);
+            return proc is not null;
         }
         catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
         {

@@ -50,13 +50,19 @@ public sealed class FileShredderService
                 {
                     try
                     {
-                        foreach (string file in Directory.EnumerateFiles(norm, "*", SearchOption.AllDirectories))
+                        var enumOpts = new EnumerationOptions
+                        {
+                            RecurseSubdirectories = true,
+                            AttributesToSkip = FileAttributes.ReparsePoint,
+                            IgnoreInaccessible = true
+                        };
+                        foreach (string file in Directory.EnumerateFiles(norm, "*", enumOpts))
                         {
                             ct.ThrowIfCancellationRequested();
                             ShredSingleFile(file, passes, result, progress, ct);
                         }
 
-                        foreach (string sub in Directory.EnumerateDirectories(norm, "*", SearchOption.AllDirectories)
+                        foreach (string sub in Directory.EnumerateDirectories(norm, "*", enumOpts)
                             .OrderByDescending(d => d.Length))
                         {
                             try { Directory.Delete(sub, recursive: false); } catch { }

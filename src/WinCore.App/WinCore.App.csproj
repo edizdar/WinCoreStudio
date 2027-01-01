@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
@@ -7,7 +7,7 @@
     <RootNamespace>WinCore.App</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\wincore.ico</ApplicationIcon>
-    <Description>WinCore Studio — Unified Windows Optimization, Deep Uninstaller, Hidden Features &amp; Network Analyzer</Description>
+    <Description>WinCore Studio â€” Unified Windows Optimization, Deep Uninstaller, Hidden Features &amp; Network Analyzer</Description>
   </PropertyGroup>
 
   <ItemGroup>
@@ -16,6 +16,7 @@
     <ProjectReference Include="..\WinCore.Features\WinCore.Features.csproj" />
     <ProjectReference Include="..\WinCore.Network\WinCore.Network.csproj" />
     <ProjectReference Include="..\WinCore.Optimize\WinCore.Optimize.csproj" />
+    <ProjectReference Include="..\WinCore.Tools\WinCore.Tools.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -30,3 +31,4 @@
     <Resource Include="Assets\wincore.ico" />
   </ItemGroup>
 </Project>
+

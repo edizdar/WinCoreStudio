@@ -10,6 +10,7 @@ namespace WinCore.App.Views;
 public partial class AboutSettingsView : UserControl, IStudioView
 {
     private readonly MainWindow _main;
+    private UpdateCheckResult? _availableUpdate;
 
     public AboutSettingsView(MainWindow main)
     {
@@ -26,12 +27,19 @@ public partial class AboutSettingsView : UserControl, IStudioView
         LblDev.Text = LocalizationService.T("Geliştirici: ", "Developer: ");
         LblUpdCard.Text = LocalizationService.T("Sürüm ve Güncelleme Kontrolü", "Version & Update Check");
         BtnCheckUpdates.Content = LocalizationService.T("Güncellemeleri Kontrol Et", "Check for Updates");
+        BtnApplyUpdate.Content = LocalizationService.T("İndir & Kur", "Download & Apply");
         LblDiagCard.Text = LocalizationService.T("Ortam Raporu ve Veri Klasörü", "Environment Report & Data Folder");
-        TxtDiagDesc.Text = LocalizationService.T(
-            "Sistem donanım ve sürüm özetini JSON olarak dışa aktarın veya log/karantina klasörünü açın.",
-            "Export a JSON diagnostic environment report or open the local logs & quarantine directory.");
+        var modeText = AppPaths.IsPortableMode()
+            ? LocalizationService.T("Mod: Portable (yerel data\\)", "Mode: Portable (local data\\)")
+            : LocalizationService.T("Mod: Kurulumlu (%LOCALAPPDATA%)", "Mode: Installed (%LOCALAPPDATA%)");
+        TxtDiagDesc.Text = LocalizationService.Format(
+            "{0} — Sistem özetini JSON dışa aktarın, ayarları yedekleyin/geri yükleyin veya log klasörünü açın.",
+            "{0} — Export JSON diagnostics, back up/restore settings, or open the logs directory.",
+            modeText);
         BtnExportEnv.Content = LocalizationService.T("Ortam Raporu (JSON)", "Export Environment Report");
         BtnOpenDataDir.Content = LocalizationService.T("Veri / Log Klasörünü Aç", "Open Data / Logs Folder");
+        BtnBackupSettings.Content = LocalizationService.T("Ayarları Yedekle", "Backup Settings");
+        BtnRestoreSettings.Content = LocalizationService.T("Ayarları Geri Yükle", "Restore Settings");
         LblEnginesTitle.Text = LocalizationService.T("Birleştirilen Modüller ve Kısayollar", "Unified Engines & Shortcuts");
         TxtEnginesInfo.Text = LocalizationService.T(
             "• WinUtil-TR: 240+ WinGet/Choco Uygulaması, 69 İnce Ayar, Donanım/S.M.A.R.T./Pil, Oyun Boost, Güncelleme Profilleri, Win11 ISO/USB, Uygulamalarım\n" +
@@ -63,22 +71,77 @@ public partial class AboutSettingsView : UserControl, IStudioView
 
             if (res.IsUpdateAvailable)
             {
-                TxtUpdateStatus.Text = LocalizationService.Format("Yeni sürüm mevcut: v{0} (Mevcut: v{1})", "New version available: v{0} (Current: v{1})", res.LatestVersion, res.CurrentVersion);
-                var open = MessageBox.Show(
-                    $"{TxtUpdateStatus.Text}\n\n{res.ReleaseNotes}\n\n" +
-                    LocalizationService.T("İndirme sayfasını açmak ister misiniz?", "Open the release download page?"),
-                    "WinCore Studio", MessageBoxButton.YesNo, MessageBoxImage.Information);
-                if (open == MessageBoxResult.Yes)
-                    Process.Start(new ProcessStartInfo(res.ReleaseUrl) { UseShellExecute = true });
+                _availableUpdate = res;
+                BtnApplyUpdate.Visibility = Visibility.Visible;
+                TxtUpdateStatus.Text = LocalizationService.Format(
+                    "Yeni sürüm mevcut: v{0} (Mevcut: v{1}). Uygulama içinden indirmek için 'İndir & Kur'a tıklayın.",
+                    "New version available: v{0} (Current: v{1}). Click 'Download & Apply' to update in-app.",
+                    res.LatestVersion, res.CurrentVersion);
             }
             else
             {
+                _availableUpdate = null;
+                BtnApplyUpdate.Visibility = Visibility.Collapsed;
                 TxtUpdateStatus.Text = LocalizationService.Format("Uygulamanız güncel (v{0}).", "Your application is up to date (v{0}).", res.CurrentVersion);
             }
         }
         finally
         {
             BtnCheckUpdates.IsEnabled = true;
+        }
+    }
+
+    private async void BtnApplyUpdate_Click(object sender, RoutedEventArgs e)
+    {
+        if (_availableUpdate is null) return;
+        BtnApplyUpdate.IsEnabled = false;
+        PrgUpdate.Visibility = Visibility.Visible;
+        try
+        {
+            var prog = new Progress<double>(p => PrgUpdate.Value = p);
+            var (ok, msg) = await UpdateInstaller.DownloadAndApplyAsync(_availableUpdate, prog, CancellationToken.None);
+            TxtUpdateStatus.Text = msg;
+            MessageBox.Show(msg, "WinCore Studio", MessageBoxButton.OK, ok ? MessageBoxImage.Information : MessageBoxImage.Warning);
+        }
+        finally
+        {
+            PrgUpdate.Visibility = Visibility.Collapsed;
+            BtnApplyUpdate.IsEnabled = true;
+        }
+    }
+
+    private void BtnBackupSettings_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new SaveFileDialog { Filter = "JSON (*.json)|*.json", FileName = "wincore-settings-backup.json" };
+        if (dlg.ShowDialog() == true)
+        {
+            try
+            {
+                App.Settings.ExportBackup(dlg.FileName);
+                MessageBox.Show(LocalizationService.T("Ayarlar yedeklendi.", "Settings backed up."), "WinCore Studio");
+            }
+            catch (Exception ex) { MessageBox.Show(ex.Message, "WinCore Studio", MessageBoxButton.OK, MessageBoxImage.Error); }
+        }
+    }
+
+    private void BtnRestoreSettings_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new OpenFileDialog { Filter = "JSON (*.json)|*.json" };
+        if (dlg.ShowDialog() == true)
+        {
+            try
+            {
+                var loaded = StudioSettings.ImportBackup(dlg.FileName);
+                loaded.Save();
+                App.Settings.Language = loaded.Language;
+                App.Settings.Theme = loaded.Theme;
+                App.Settings.IsExpertMode = loaded.IsExpertMode;
+                App.Settings.FontScale = loaded.FontScale;
+                App.ApplyTheme(loaded.Theme);
+                LocalizationService.SetLanguage(loaded.Language);
+                MessageBox.Show(LocalizationService.T("Ayarlar geri yüklendi.", "Settings restored."), "WinCore Studio");
+            }
+            catch (Exception ex) { MessageBox.Show(ex.Message, "WinCore Studio", MessageBoxButton.OK, MessageBoxImage.Error); }
         }
     }
 
